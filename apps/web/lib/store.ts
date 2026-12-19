@@ -38,6 +38,24 @@ export interface StoredSeason {
   createdAt: string;
 }
 
+export interface StoredAuctionBid {
+  elfId: string;
+  bidCommit: string;
+  bidReveal: number | null;
+  nonce: string | null;
+}
+
+export interface StoredAuction {
+  id: string;
+  seasonNumber: number;
+  orphanElfId: string;
+  freedSantaId: string | null;
+  status: "OPEN" | "CLOSED" | "REASSIGNED";
+  winnerElfId: string | null;
+  bids: Record<string, StoredAuctionBid>;
+  createdAt: string;
+}
+
 export interface StoredWorkshop {
   id: string;
   code: string;
@@ -53,9 +71,13 @@ export interface StoredWorkshop {
   constraintsCommitment: string | null;
   revealAt: string | null;
   headElfId: string | null;
+  pendingDropoutElfId: string | null;
+  dropoutCancelUntil: string | null;
   elves: StoredElf[];
   forbiddenEdges: ForbiddenEdge[];
   seasons: StoredSeason[];
+  deadSeasons: StoredSeason[]; // Isolated dead epochs — never served to clients
+  auction: StoredAuction | null;
   events: ChainedEvent[];
   createdAt: string;
 }
@@ -100,9 +122,13 @@ export function createWorkshop(input: {
     constraintsCommitment: null,
     revealAt: null,
     headElfId: null,
+    pendingDropoutElfId: null,
+    dropoutCancelUntil: null,
     elves: [],
     forbiddenEdges: [],
     seasons: [],
+    deadSeasons: [],
+    auction: null,
     events: [genesisEvent],
     createdAt: now,
   };
@@ -142,6 +168,20 @@ export function toPublicWorkshop(w: StoredWorkshop) {
     constraintsCommitment: w.constraintsCommitment,
     revealAt: w.revealAt,
     headElfId: w.headElfId,
+    pendingDropoutElfId: w.pendingDropoutElfId,
+    dropoutCancelUntil: w.dropoutCancelUntil,
+    auction: w.auction
+      ? {
+          id: w.auction.id,
+          seasonNumber: w.auction.seasonNumber,
+          status: w.auction.status,
+          winnerElfId: w.auction.winnerElfId,
+          bidCount: Object.keys(w.auction.bids).length,
+          revealedBids: Object.values(w.auction.bids)
+            .filter((b) => b.bidReveal !== null)
+            .map((b) => ({ elfId: b.elfId, amount: b.bidReveal })),
+        }
+      : null,
     elves: w.elves.map((e) => ({
       id: e.id,
       displayName: e.displayName,
