@@ -186,6 +186,7 @@ describe("sealed boxes, tags, ledger ticks & Reveal Day replay", () => {
 describe("state machine & Rescue Auction", () => {
   it("allows legal transitions and rejects illegal ones", () => {
     expect(transitionWorkshop("LOBBY", "DOORS_LOCKED")).toBe("DOORS_LOCKED");
+    expect(transitionWorkshop("CONFIRMING", "DROPOUT_PENDING")).toBe("DROPOUT_PENDING");
     expect(transitionWorkshop("SEALED", "DROPOUT_PENDING")).toBe("DROPOUT_PENDING");
     expect(() => transitionWorkshop("LOBBY", "SEALED")).toThrow(
       IllegalTransitionError
