@@ -28,7 +28,7 @@ function buildForbiddenSet(edges: ForbiddenEdge[]): Set<string> {
  */
 function createCounterPrng(seedHex: string, attempt: number) {
   let counter = 0;
-  let buffer = new Uint8Array(0);
+  let buffer: Uint8Array = new Uint8Array(0);
   let offset = 0;
 
   const nextUint32 = (): number => {
