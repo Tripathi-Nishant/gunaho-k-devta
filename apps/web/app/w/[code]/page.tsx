@@ -21,6 +21,7 @@ import {
 } from "@/lib/keystore";
 import { SleighRun } from "@/components/game/SleighRun";
 import { SnowGlobeShake } from "@/components/game/SnowGlobeShake";
+import { BadgeShowcase } from "@/components/game/BadgeShowcase";
 import { burstFestiveConfetti, playSleighChime } from "@/lib/festiveFx";
 import {
   KeyRound,
@@ -843,7 +844,21 @@ export default function WorkshopLobbyPage() {
         </section>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
+        {identity && (() => {
+          const me = workshop.elves.find((e) => e.id === identity.elfId);
+          if (!me) return null;
+          return (
+            <BadgeShowcase
+              xp={me.xp}
+              heroPoints={me.heroPoints}
+              entropyRevealed={me.entropyRevealed}
+              workshopStatus={workshop.status}
+              epoch={workshop.currentEpoch}
+              isAuctionWinner={workshop.auction?.winnerElfId === identity.elfId}
+            />
+          );
+        })()}
         <SleighRun />
       </div>
     </main>
