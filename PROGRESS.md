@@ -47,8 +47,15 @@
 - [x] `lib/keystore.ts` — Client-side Elf keystore, `#k=` fragment reader & Key Card export
 - [x] `/create` — Telegram Workshop creation wizard + ticket with `#k=` invite link
 - [x] `/w/[code]` — Workshop Lobby with keygen, Snow Globe entropy, Lock Doors & Deal
-- [x] `/w/[code]/me` — Press-and-hold wax seal envelope unwrap + privacy blur
-- [x] `/w/[code]/ledger` — Live 4-tick public verifier, commitments & hash-chained event log
+- [x] `/w/[code]/me` — Press-and-hold wax seal, Ed25519-authenticated `GET /envelope`, local X25519 decryption, 3 personal checks, 10s privacy blur & signed `POST /confirm`
+- [x] `/w/[code]/ledger` — Live 4-tick public verifier, Verify as an Elf, Reveal Day replay, commitments & hash-chained event log
+
+## Phase 6: Dropout, Fresh Season, Rescue Auction & Reveal Day (complete)
+- [x] `GET /api/workshops/[code]/envelope` — Ed25519-authenticated envelope delivery with simulated time-lock & dead-epoch isolation
+- [x] `POST /api/workshops/[code]/dropout` & `/dropout/cancel` — 30s Chimney Collapse cancel window
+- [x] `POST /api/workshops/[code]/season/fresh` — Dead-epoch isolation, fresh salt & simulated 30s time-lock
+- [x] `POST /api/workshops/[code]/auction/bid`, `/reveal`, `/close` — Sealed Hero Points Rescue Auction
+- [x] `POST /api/workshops/[code]/reveal-day` & `GET /audit` — Post-gift deterministic replay audit
 
 ## Phase 7 & 8: Elf Academy, Verify, Demo & Docs (complete)
 - [x] `/how-it-works` — Interactive Elf Academy tamper lab (duplicate tag, forged sig, broken chain)
