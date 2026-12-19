@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { MotionProvider } from "@/lib/motion";
+import { WaxLoader } from "@/components/ui/WaxLoader";
+import { SnowCanvas } from "@/components/ui/SnowCanvas";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -38,8 +41,12 @@ export default function RootLayout({
       className={`${fraunces.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans antialiased selection:bg-crimson/40 selection:text-parchment">
+        <WaxLoader />
+        <SnowCanvas />
         <div className="film-grain" aria-hidden="true" />
-        {children}
+        <MotionProvider>
+          <div className="relative z-20">{children}</div>
+        </MotionProvider>
       </body>
     </html>
   );
