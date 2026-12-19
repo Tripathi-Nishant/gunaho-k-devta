@@ -41,6 +41,13 @@
 - [x] `WorkshopWallAndFaq.tsx` — Anonymous Wall of Workshops & FAQ accordion
 - [x] `app/page.tsx` — Full landing story wired with Hero, counter strip, and footer
 
+## Phase 4 & 5: Core app flow + The Ledger (complete)
+- [x] `lib/keystore.ts` — Client-side Elf keystore, `#k=` fragment reader & Key Card export
+- [x] `/create` — Telegram Workshop creation wizard + ticket with `#k=` invite link
+- [x] `/w/[code]` — Workshop Lobby with keygen, Snow Globe entropy, Lock Doors & Deal
+- [x] `/w/[code]/me` — Press-and-hold wax seal envelope unwrap + privacy blur
+- [x] `/w/[code]/ledger` — Live 4-tick public verifier, commitments & hash-chained event log
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
