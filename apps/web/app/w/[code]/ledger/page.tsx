@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Check, X, ShieldCheck } from "lucide-react";
+import { verifyTagSetAsElf } from "@santa/core";
+import { loadElfIdentity, readRoomKeyFromHash } from "@/lib/keystore";
+import { Check, X, ShieldCheck, Sparkles } from "lucide-react";
 
 interface LedgerResponse {
   code: string;
@@ -36,10 +38,21 @@ interface LedgerResponse {
   tags: string[];
 }
 
+interface RevealAuditResponse {
+  valid: boolean;
+  recomputedCommit: string;
+  attempts: number;
+  pairings: Array<{ giver: string; receiver: string }>;
+}
+
 export default function WorkshopLedgerPage() {
   const params = useParams<{ code: string }>();
   const code = (params?.code ?? "").toUpperCase();
   const [ledger, setLedger] = useState<LedgerResponse | null>(null);
+  const [revealAudit, setRevealAudit] = useState<RevealAuditResponse | null>(
+    null
+  );
+  const [elfVerifyResult, setElfVerifyResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,10 +63,43 @@ export default function WorkshopLedgerPage() {
           setError("Workshop ledger not found.");
           return;
         }
-        setLedger(await res.json());
+        const data = (await res.json()) as LedgerResponse;
+        setLedger(data);
+        if (data.status === "REVEAL_DAY" || data.status === "ARCHIVED") {
+          const auditRes = await fetch(`/api/workshops/${code}/audit`);
+          if (auditRes.ok) {
+            setRevealAudit(await auditRes.json());
+          }
+        }
       })
       .catch(() => setError("Could not load ledger."));
   }, [code]);
+
+  const runVerifyAsElf = async () => {
+    if (!ledger) return;
+    const identity = loadElfIdentity(code);
+    const roomKey = readRoomKeyFromHash() || identity?.roomKeyHex || "";
+    if (!roomKey) {
+      setElfVerifyResult(
+        "Missing room key (#k=...) in URL or local Key Card."
+      );
+      return;
+    }
+    const wsRes = await fetch(`/api/workshops/${code}`);
+    if (!wsRes.ok) return;
+    const ws = (await wsRes.json()) as {
+      elves: Array<{ id: string; status: string }>;
+    };
+    const activeIds = ws.elves
+      .filter((e) => e.status === "ACTIVE")
+      .map((e) => e.id);
+    const res = verifyTagSetAsElf(roomKey, activeIds, ledger.tags);
+    setElfVerifyResult(
+      res.valid
+        ? `Verified locally: all ${activeIds.length} blinded HMAC(k, elfId) tags match the active Elves exactly.`
+        : `Mismatch detected: ${res.missingCount} missing, ${res.extraCount} extra tag(s).`
+    );
+  };
 
   if (error) {
     return (
@@ -89,13 +135,28 @@ export default function WorkshopLedgerPage() {
             confirmed · Zero pairings exposed before Reveal Day
           </p>
         </div>
-        <Link
-          href={`/w/${code}`}
-          className="rounded-full border border-parchment/20 px-4 py-2 font-mono text-xs text-parchment hover:border-brass"
-        >
-          ← Back to Lobby
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void runVerifyAsElf()}
+            className="flex items-center gap-1.5 rounded-full border border-pine/40 bg-pine/10 px-4 py-2 font-mono text-xs text-pine hover:bg-pine/20"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" /> Verify as an Elf
+          </button>
+          <Link
+            href={`/w/${code}`}
+            className="rounded-full border border-parchment/20 px-4 py-2 font-mono text-xs text-parchment hover:border-brass"
+          >
+            ← Back to Lobby
+          </Link>
+        </div>
       </div>
+
+      {elfVerifyResult && (
+        <div className="mt-6 rounded-xl border border-pine/40 bg-pine/10 px-4 py-3 font-mono text-xs text-pine">
+          {elfVerifyResult}
+        </div>
+      )}
 
       {/* 4 Proof Ticks */}
       <section className="mt-8 grid gap-4 md:grid-cols-2">
@@ -126,6 +187,37 @@ export default function WorkshopLedgerPage() {
           </div>
         ))}
       </section>
+
+      {revealAudit && (
+        <section className="card-ink mt-8 border-brass/40 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-2xl text-parchment">
+              <Sparkles className="h-5 w-5 text-brass" /> Reveal Day Replay Audit
+            </h2>
+            <span
+              className={`font-mono text-xs uppercase tracking-widest ${
+                revealAudit.valid ? "text-pine" : "text-crimson"
+              }`}
+            >
+              {revealAudit.valid
+                ? "COMMITMENT MATCHED ✓"
+                : "COMMITMENT MISMATCH ✗"}
+            </span>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            {revealAudit.pairings.map((p) => (
+              <div
+                key={p.giver}
+                className="rounded-lg border border-parchment/10 bg-night/80 px-4 py-3 font-mono text-xs"
+              >
+                <span className="text-brass">{p.giver}</span>{" "}
+                <span className="text-frost">→</span>{" "}
+                <span className="text-parchment">{p.receiver}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Commitments */}
       <section className="card-ink mt-8 p-6 font-mono text-xs">
