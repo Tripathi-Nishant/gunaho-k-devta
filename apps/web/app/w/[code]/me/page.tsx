@@ -130,6 +130,11 @@ export default function MyEnvelopePage() {
   const [inboxMessages, setInboxMessages] = useState<
     Array<{ id: string; text: string; createdAt: string }>
   >([]);
+  const [otherElves, setOtherElves] = useState<
+    Array<{ id: string; displayName: string }>
+  >([]);
+  const [guessedSantaId, setGuessedSantaId] = useState("");
+  const [guessSavedMsg, setGuessSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const hashKey = readRoomKeyFromHash();
@@ -142,10 +147,10 @@ export default function MyEnvelopePage() {
     }
   }, [code]);
 
-  // Load my own wishlist & incoming Hotline messages
+  // Load my own wishlist & incoming Hotline messages & participant list
   const loadMyExtras = useCallback(async () => {
     if (!identity) return;
-    const [wlRes, hlRes] = await Promise.all([
+    const [wlRes, hlRes, wsRes] = await Promise.all([
       signedFetch(
         `/api/workshops/${code}/wishlist?elfId=${identity.elfId}`,
         identity
@@ -154,7 +159,16 @@ export default function MyEnvelopePage() {
         `/api/workshops/${code}/hotline?toElfId=${identity.elfId}`,
         identity
       ),
+      fetch(`/api/workshops/${code}`),
     ]);
+    if (wsRes.ok) {
+      const ws = (await wsRes.json()) as {
+        elves: Array<{ id: string; displayName: string; status: string }>;
+      };
+      setOtherElves(
+        ws.elves.filter((e) => e.id !== identity.elfId && e.status === "ACTIVE")
+      );
+    }
     if (wlRes.ok) {
       const wl = (await wlRes.json()) as {
         items: WishlistItem[];
@@ -368,6 +382,23 @@ export default function MyEnvelopePage() {
     if (res.ok) {
       setHotlineDraft("");
       setHotlineSentMsg("Sealed message sent anonymously via Santa Hotline (+10 XP).");
+    }
+  };
+
+  const submitSantaGuess = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!identity || !guessedSantaId) return;
+    setGuessSavedMsg(null);
+    const res = await signedFetch(`/api/workshops/${code}/guess`, identity, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ elfId: identity.elfId, guessedSantaId }),
+    });
+    if (res.ok) {
+      setGuessSavedMsg("Guess locked for Reveal Day (+100 XP if right).");
+    } else {
+      const err = await res.json();
+      setGuessSavedMsg(err.error || "Could not lock guess.");
     }
   };
 
@@ -701,6 +732,43 @@ export default function MyEnvelopePage() {
               </ul>
             )}
           </div>
+
+          {/* Guess Your Santa */}
+          {otherElves.length > 0 && (
+            <form onSubmit={submitSantaGuess} className="card-ink space-y-4 p-7">
+              <h2 className="font-display text-2xl text-parchment">
+                Guess Your Santa
+              </h2>
+              <p className="text-xs text-frost">
+                Lock in who you think drew your name before Reveal Day (+100 XP
+                if correct).
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <select
+                  value={guessedSantaId}
+                  onChange={(e) => setGuessedSantaId(e.target.value)}
+                  className="flex-1 rounded-lg border border-parchment/15 bg-night px-3 py-2 text-xs text-parchment outline-none focus:border-brass"
+                >
+                  <option value="">Select an Elf...</option>
+                  {otherElves.map((elf) => (
+                    <option key={elf.id} value={elf.id}>
+                      {elf.displayName}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={!guessedSantaId}
+                  className="rounded-full bg-brass px-5 py-2 text-xs font-semibold text-night disabled:opacity-40"
+                >
+                  Lock Guess
+                </button>
+              </div>
+              {guessSavedMsg && (
+                <p className="font-mono text-xs text-pine">{guessSavedMsg}</p>
+              )}
+            </form>
+          )}
         </div>
       )}
     </main>
