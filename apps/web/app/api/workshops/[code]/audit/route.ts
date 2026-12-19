@@ -39,6 +39,28 @@ export async function GET(
     receiver: nameById.get(recId) ?? recId,
   }));
 
+  // Build receiver -> actual Santa map to score Guess Your Santa
+  const actualSantaByRecipient: Record<string, string> = {};
+  for (const [giverId, recId] of Object.entries(replay.mapping)) {
+    actualSantaByRecipient[recId] = giverId;
+  }
+
+  const guessScores = Object.entries(workshop.guesses).map(
+    ([elfId, guessedSantaId]) => {
+      const actualSantaId = actualSantaByRecipient[elfId];
+      const correct = actualSantaId === guessedSantaId;
+      return {
+        elfName: nameById.get(elfId) ?? elfId,
+        guessedSantaName: nameById.get(guessedSantaId) ?? guessedSantaId,
+        actualSantaName: actualSantaId
+          ? (nameById.get(actualSantaId) ?? actualSantaId)
+          : "Unknown",
+        correct,
+        points: correct ? 100 : 0,
+      };
+    }
+  );
+
   return NextResponse.json({
     code: workshop.code,
     season: season.number,
@@ -50,5 +72,6 @@ export async function GET(
     attempts: replay.attempts,
     method: replay.method,
     pairings,
+    guessScores,
   });
 }
