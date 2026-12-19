@@ -6,7 +6,7 @@ export async function GET(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }

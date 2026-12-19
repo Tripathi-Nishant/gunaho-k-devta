@@ -8,17 +8,32 @@ import {
   transitionWorkshop,
 } from "@santa/core";
 import { hexToBytes } from "@noble/hashes/utils";
-import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
+import { verifyElfAuth } from "@/lib/auth";
+import {
+  getWorkshopByCode,
+  recordEvent,
+  saveWorkshop,
+  toPublicWorkshop,
+} from "@/lib/store";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }
+
+  const rawBody = await request.text();
+  const auth = verifyElfAuth(request, workshop, rawBody, {
+    requireHeadElf: true,
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   if (workshop.status !== "SEEDING") {
     return NextResponse.json({ error: "NOT_READY_TO_DEAL" }, { status: 409 });
   }
@@ -102,6 +117,7 @@ export async function POST(
     permutationCommitment,
     envelopeCount: activeElves.length,
   });
+  await saveWorkshop(workshop);
 
   return NextResponse.json({
     attempts: shuffled.attempts,
