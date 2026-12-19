@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { verifyTagSetAsElf } from "@santa/core";
 import { loadElfIdentity, readRoomKeyFromHash } from "@/lib/keystore";
+import { NiceListMeter } from "@/components/game/NiceListMeter";
 import { Check, X, ShieldCheck, Sparkles } from "lucide-react";
 
 interface LedgerResponse {
@@ -157,6 +158,13 @@ export default function WorkshopLedgerPage() {
           {elfVerifyResult}
         </div>
       )}
+
+      <div className="mt-8">
+        <NiceListMeter
+          passedTicks={ledger.audit.ticks.filter((t) => t.passed).length}
+          totalTicks={ledger.audit.ticks.length}
+        />
+      </div>
 
       {/* 4 Proof Ticks */}
       <section className="mt-8 grid gap-4 md:grid-cols-2">
