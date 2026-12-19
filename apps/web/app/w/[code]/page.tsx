@@ -17,6 +17,7 @@ import {
   type ElfIdentity,
 } from "@/lib/keystore";
 import { SleighRun } from "@/components/game/SleighRun";
+import { SnowGlobeShake } from "@/components/game/SnowGlobeShake";
 import {
   KeyRound,
   Lock,
@@ -55,6 +56,10 @@ export default function WorkshopLobbyPage() {
   const [roomKey, setRoomKey] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shakenEntropy, setShakenEntropy] = useState<{
+    entropyHex: string;
+    commitHex: string;
+  } | null>(null);
 
   const fetchWorkshop = useCallback(async () => {
     if (!code) return;
@@ -93,8 +98,9 @@ export default function WorkshopLobbyPage() {
     try {
       const boxKp = generateBoxKeypair();
       const signKp = generateSignKeypair();
-      const entropyHex = randomHex(32);
-      const entropyCommit = commitEntropy(entropyHex);
+      const entropyHex = shakenEntropy?.entropyHex ?? randomHex(32);
+      const entropyCommit =
+        shakenEntropy?.commitHex ?? commitEntropy(entropyHex);
 
       const res = await fetch(`/api/workshops/${code}/join`, {
         method: "POST",
@@ -341,6 +347,11 @@ export default function WorkshopLobbyPage() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="w-full rounded-lg border border-parchment/15 bg-night px-4 py-3 text-parchment outline-none focus:border-brass"
+              />
+              <SnowGlobeShake
+                onEntropyReady={(entropyHex, commitHex) =>
+                  setShakenEntropy({ entropyHex, commitHex })
+                }
               />
               <button
                 type="submit"
