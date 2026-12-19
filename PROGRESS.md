@@ -61,6 +61,9 @@
 - [x] `/how-it-works` — Interactive Elf Academy tamper lab (duplicate tag, forged sig, broken chain)
 - [x] `/verify` — Standalone Workshop Ledger lookup by code
 - [x] `/demo` — 8-bot real `@santa/core` demo with tamper toggle, Chaos Button (Fresh Season), and Reveal Day replay
+- [x] `GET /api/workshops/[code]/stream` — Server-Sent Events live updates wired into `/w/[code]`
+- [x] `GET/POST /api/workshops/[code]/wishlist` & `/hotline` — Wishlist & encrypted Santa Hotline routes
+- [x] `SleighRun.tsx` — 60fps one-button lobby mini-game + Chimney Collapse & Reveal Day controls in `/w/[code]`
 - [x] `packages/core/__tests__/protocol.test.ts` — Vitest suite covering shuffle, sealing, tags, tamper, auction, and replay
 - [x] `README.md` — Full documentation, honest scope table, threat model & roadmap
 
