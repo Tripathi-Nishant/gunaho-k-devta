@@ -23,9 +23,19 @@ import {
   type ChainedEvent,
   type ElfConfirmation,
   type LedgerTick,
+  type SealedEnvelope,
 } from "@santa/core";
 import { hexToBytes } from "@noble/hashes/utils";
-import { Check, X, Sparkles, AlertTriangle, Play, Flame } from "lucide-react";
+import {
+  Check,
+  X,
+  Sparkles,
+  AlertTriangle,
+  Play,
+  Flame,
+  MailOpen,
+  ListChecks,
+} from "lucide-react";
 
 const BOT_NAMES = [
   "Pip",
@@ -37,6 +47,16 @@ const BOT_NAMES = [
   "Cinder",
   "Holly",
 ];
+
+interface BotActor {
+  id: string;
+  name: string;
+  signPk: string;
+  signSk: string;
+  boxSk: string;
+  sealed: SealedEnvelope;
+  tag: string;
+}
 
 interface DemoState {
   epoch: number;
@@ -50,7 +70,7 @@ interface DemoState {
   revealed: boolean;
   revealValid: boolean | null;
   pairings: Array<{ giver: string; receiver: string }>;
-  bots: Array<{ id: string; name: string; signPk: string; signSk: string }>;
+  bots: BotActor[];
   confirmations: ElfConfirmation[];
   events: ChainedEvent[];
   participantsCommit: string;
@@ -60,9 +80,23 @@ interface DemoState {
 export default function DemoPage() {
   const [state, setState] = useState<DemoState | null>(null);
   const [running, setRunning] = useState(false);
+  const [inspectedBot, setInspectedBot] = useState<{
+    botName: string;
+    recipientName: string;
+    tag: string;
+    ciphertextPreview: string;
+  } | null>(null);
+  const [stepsDone, setStepsDone] = useState({
+    drawn: false,
+    inspected: false,
+    tampered: false,
+    chaos: false,
+    replayed: false,
+  });
 
-  const runDemo = (epoch = 1, activeNames = BOT_NAMES) => {
+  const runDemo = (epoch = 1, activeNames = BOT_NAMES, isChaos = false) => {
     setRunning(true);
+    setInspectedBot(null);
     const roomKey = randomHex(32);
     const saltHex = randomHex(32);
     const saltCommit = commitSalt(saltHex);
@@ -100,6 +134,9 @@ export default function DemoPage() {
     const permCommit = commitPermutation(shuffled.mapping, saltHex);
 
     const nameById = new Map(bots.map((b) => [b.id, b.name]));
+    const sealedMap = new Map<string, SealedEnvelope>();
+    const tagMap = new Map<string, string>();
+
     const confirmations = bots.map((giver) => {
       const recipientId = shuffled.mapping[giver.id]!;
       const sealed = sealEnvelope(
@@ -111,8 +148,10 @@ export default function DemoPage() {
         },
         giver.box.publicKey
       );
+      sealedMap.set(giver.id, sealed);
       const opened = openEnvelope(sealed, giver.box.secretKey);
       const tag = computeBlindedTag(roomKey, opened.recipientId);
+      tagMap.set(giver.id, tag);
       return signConfirmation(epoch, giver.id, tag, giver.sign.secretKey);
     });
 
@@ -158,13 +197,32 @@ export default function DemoPage() {
         name: b.name,
         signPk: b.sign.publicKey,
         signSk: b.sign.secretKey,
+        boxSk: b.box.secretKey,
+        sealed: sealedMap.get(b.id)!,
+        tag: tagMap.get(b.id)!,
       })),
       confirmations,
       events,
       participantsCommit,
       constraintsCommit,
     });
+    setStepsDone((prev) => ({
+      ...prev,
+      drawn: true,
+      chaos: prev.chaos || isChaos,
+    }));
     setRunning(false);
+  };
+
+  const inspectBotEnvelope = (bot: BotActor) => {
+    const opened = openEnvelope(bot.sealed, bot.boxSk);
+    setInspectedBot({
+      botName: bot.name,
+      recipientName: opened.recipientName,
+      tag: bot.tag,
+      ciphertextPreview: `${bot.sealed.ephemeralPublicKey.slice(0, 14)}...${bot.sealed.ciphertext.slice(0, 20)}`,
+    });
+    setStepsDone((prev) => ({ ...prev, inspected: true }));
   };
 
   const toggleTamper = () => {
@@ -193,15 +251,17 @@ export default function DemoPage() {
       permutationCommit: state.permCommit,
     });
     setState({ ...state, tampered: nextTampered, ticks: audit.ticks });
+    if (nextTampered) {
+      setStepsDone((prev) => ({ ...prev, tampered: true }));
+    }
   };
 
   const triggerChaos = () => {
     if (!state) return;
-    // Fresh Season: drop one bot and run a statistically independent re-draw
     const nextEpoch = state.epoch + 1;
     const remaining = state.bots.slice(0, -1).map((b) => b.name);
     if (remaining.length >= 2) {
-      runDemo(nextEpoch, remaining);
+      runDemo(nextEpoch, remaining, true);
     }
   };
 
@@ -215,26 +275,35 @@ export default function DemoPage() {
       expectedPermutationCommit: state.permCommit,
     });
     setState({ ...state, revealed: true, revealValid: replay.valid });
+    setStepsDone((prev) => ({ ...prev, replayed: true }));
   };
 
+  const checklist = [
+    { key: "drawn", label: "1. Run 8-Bot Draw" },
+    { key: "inspected", label: "2. Decrypt a Bot Envelope" },
+    { key: "tampered", label: "3. Tamper a Tag" },
+    { key: "chaos", label: "4. Trigger Chaos (Fresh Season)" },
+    { key: "replayed", label: "5. Run Reveal Day Replay" },
+  ] as const;
+
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-16">
+    <main className="mx-auto min-h-screen max-w-6xl px-6 pt-24 pb-16">
       <Link
         href="/"
-        className="font-mono text-xs uppercase tracking-[0.22em] text-frost hover:text-brass"
+        className="font-mono text-xs uppercase tracking-[0.22em] text-zinc-400 hover:text-white"
       >
-        ← Operation North Pole
+        ← Back to Home
       </Link>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-crimson">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-amber-400">
             Director&apos;s Cut · Real @santa/core Crypto
           </p>
-          <h1 className="mt-2 font-display text-4xl text-parchment md:text-5xl">
-            2-Minute <span className="italic text-brass">Demo</span>
+          <h1 className="mt-2 text-4xl font-semibold tracking-tight text-white md:text-5xl">
+            2-Minute Judge Demo
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-frost">
+          <p className="mt-2 max-w-xl text-sm text-zinc-400">
             Runs real X25519 sealed boxes, Ed25519 signatures, HMAC blinded tags,
             Fresh Season re-draws, and Reveal Day replay directly in your browser.
           </p>
@@ -244,27 +313,58 @@ export default function DemoPage() {
           type="button"
           onClick={() => runDemo(1, BOT_NAMES)}
           disabled={running}
-          className="wax-shadow flex items-center gap-2 rounded-full bg-crimson px-6 py-3 text-sm font-medium text-parchment hover:bg-crimson-hover"
+          className="wax-shadow flex items-center gap-2 rounded-lg bg-crimson px-6 py-3 text-sm font-medium text-white hover:bg-crimson-hover"
         >
           <Play className="h-4 w-4" />
           {state ? "Restart 8-Bot Draw" : "Start 8-Bot Draw"}
         </button>
       </div>
 
+      {/* 2-Minute Guided Judge Checklist */}
+      <div className="mt-8 rounded-xl border border-white/10 bg-[#09090B] p-5">
+        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-zinc-400">
+          <ListChecks className="h-4 w-4 text-emerald-400" /> 2-Minute Judge
+          Walkthrough
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-5">
+          {checklist.map((item) => {
+            const done = stepsDone[item.key];
+            return (
+              <div
+                key={item.key}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-[11px] transition ${
+                  done
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    : "border-white/10 bg-black text-zinc-500"
+                }`}
+              >
+                <Check
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    done ? "opacity-100" : "opacity-25"
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {state && (
         <div className="mt-8 space-y-6">
           <div className="card-ink flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="font-mono text-xs text-frost">
-              Season <strong className="text-brass">{state.epoch}</strong> ·{" "}
-              <strong className="text-parchment">{state.bots.length}</strong>{" "}
-              bot Elves · shuffled in{" "}
-              <strong className="text-pine">{state.attempts}</strong> attempt(s)
+            <div className="font-mono text-xs text-zinc-400">
+              Season <strong className="text-amber-400">{state.epoch}</strong> ·{" "}
+              <strong className="text-white">{state.bots.length}</strong> bot
+              participants · shuffled in{" "}
+              <strong className="text-emerald-400">{state.attempts}</strong>{" "}
+              attempt(s)
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={toggleTamper}
-                className="flex items-center gap-1.5 rounded-full border border-crimson/40 bg-crimson/10 px-4 py-1.5 font-mono text-xs text-crimson hover:bg-crimson/20"
+                className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-1.5 font-mono text-xs text-red-400 hover:bg-red-500/20"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {state.tampered ? "Fix Tampered Tag" : "Tamper a Tag"}
@@ -272,33 +372,85 @@ export default function DemoPage() {
               <button
                 type="button"
                 onClick={triggerChaos}
-                className="flex items-center gap-1.5 rounded-full border border-brass/40 bg-brass/10 px-4 py-1.5 font-mono text-xs text-brass hover:bg-brass/20"
+                className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-1.5 font-mono text-xs text-amber-400 hover:bg-amber-500/20"
               >
                 <Flame className="h-3.5 w-3.5" /> Chaos Button (Fresh Season)
               </button>
               <button
                 type="button"
                 onClick={runRevealDay}
-                className="flex items-center gap-1.5 rounded-full bg-pine px-4 py-1.5 font-mono text-xs font-medium text-night"
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-1.5 font-mono text-xs font-medium text-black hover:bg-emerald-400"
               >
                 <Sparkles className="h-3.5 w-3.5" /> Reveal Day Replay
               </button>
             </div>
           </div>
 
+          {/* Bot Envelope Inspector */}
+          <div className="card-ink p-5">
+            <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-zinc-400">
+              <MailOpen className="h-4 w-4 text-amber-400" /> Click Any Bot to
+              Locally Decrypt Their X25519 Sealed Envelope
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {state.bots.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => inspectBotEnvelope(b)}
+                  className={`rounded-lg border px-3.5 py-1.5 font-mono text-xs transition ${
+                    inspectedBot?.botName === b.name
+                      ? "border-amber-400 bg-amber-400/15 text-amber-300"
+                      : "border-white/10 bg-black text-zinc-300 hover:border-white/30"
+                  }`}
+                >
+                  {b.name}
+                </button>
+              ))}
+            </div>
+            {inspectedBot && (
+              <div className="mt-4 grid gap-3 rounded-lg border border-amber-400/30 bg-black p-4 font-mono text-xs sm:grid-cols-3">
+                <div>
+                  <span className="text-zinc-500">DECRYPTED ASSIGNMENT</span>
+                  <p className="mt-1 text-white">
+                    {inspectedBot.botName} →{" "}
+                    <strong className="text-amber-400">
+                      {inspectedBot.recipientName}
+                    </strong>
+                  </p>
+                </div>
+                <div>
+                  <span className="text-zinc-500">SEALED BOX CIPHERTEXT</span>
+                  <p className="mt-1 truncate text-zinc-300">
+                    {inspectedBot.ciphertextPreview}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-zinc-500">BLINDED HMAC TAG</span>
+                  <p className="mt-1 truncate text-emerald-400">
+                    {inspectedBot.tag}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4 Ledger Ticks */}
           <section className="grid gap-4 md:grid-cols-2">
             {state.ticks.map((tick) => (
               <div
                 key={tick.id}
                 className={`card-ink flex items-start gap-4 p-5 ${
-                  tick.passed ? "border-pine/40" : "border-crimson/50 bg-crimson/5"
+                  tick.passed
+                    ? "border-emerald-500/30"
+                    : "border-red-500/50 bg-red-500/5"
                 }`}
               >
                 <span
                   className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                     tick.passed
-                      ? "bg-pine/20 text-pine"
-                      : "bg-crimson/20 text-crimson"
+                      ? "bg-emerald-500/20 text-emerald-400"
+                      : "bg-red-500/20 text-red-400"
                   }`}
                 >
                   {tick.passed ? (
@@ -308,12 +460,10 @@ export default function DemoPage() {
                   )}
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-parchment">
-                    {tick.label}
-                  </p>
+                  <p className="text-sm font-medium text-white">{tick.label}</p>
                   <p
                     className={`mt-1 font-mono text-xs ${
-                      tick.passed ? "text-frost" : "text-crimson"
+                      tick.passed ? "text-zinc-400" : "text-red-400"
                     }`}
                   >
                     {tick.detail}
@@ -324,14 +474,14 @@ export default function DemoPage() {
           </section>
 
           {state.revealed && (
-            <section className="card-ink border-brass/40 p-6">
+            <section className="card-ink border-emerald-500/40 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-parchment">
+                <h2 className="text-2xl font-semibold text-white">
                   Reveal Day Replay Audit
                 </h2>
                 <span
                   className={`font-mono text-xs uppercase tracking-widest ${
-                    state.revealValid ? "text-pine" : "text-crimson"
+                    state.revealValid ? "text-emerald-400" : "text-red-400"
                   }`}
                 >
                   {state.revealValid
@@ -343,11 +493,11 @@ export default function DemoPage() {
                 {state.pairings.map((p) => (
                   <div
                     key={p.giver}
-                    className="rounded-lg border border-parchment/10 bg-night/80 px-4 py-3 font-mono text-xs"
+                    className="rounded-lg border border-white/10 bg-black px-4 py-3 font-mono text-xs"
                   >
-                    <span className="text-brass">{p.giver}</span>{" "}
-                    <span className="text-frost">→</span>{" "}
-                    <span className="text-parchment">{p.receiver}</span>
+                    <span className="text-amber-400">{p.giver}</span>{" "}
+                    <span className="text-zinc-500">→</span>{" "}
+                    <span className="text-white">{p.receiver}</span>
                   </div>
                 ))}
               </div>
