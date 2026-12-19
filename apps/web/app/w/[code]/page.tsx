@@ -16,7 +16,17 @@ import {
   saveElfIdentity,
   type ElfIdentity,
 } from "@/lib/keystore";
-import { KeyRound, Lock, Shuffle, Download, Sparkles, BookOpen, Mail } from "lucide-react";
+import { SleighRun } from "@/components/game/SleighRun";
+import {
+  KeyRound,
+  Lock,
+  Shuffle,
+  Download,
+  Sparkles,
+  BookOpen,
+  Mail,
+  Flame,
+} from "lucide-react";
 
 interface PublicWorkshop {
   code: string;
@@ -64,6 +74,16 @@ export default function WorkshopLobbyPage() {
       setRoomKey(hashKey);
     }
     fetchWorkshop();
+
+    const es = new EventSource(`/api/workshops/${code}/stream`);
+    es.onmessage = (evt) => {
+      try {
+        setWorkshop(JSON.parse(evt.data));
+      } catch {
+        // ignore parse errors
+      }
+    };
+    return () => es.close();
   }, [code, fetchWorkshop]);
 
   const joinWorkshop = async (e: React.FormEvent) => {
@@ -151,7 +171,9 @@ export default function WorkshopLobbyPage() {
         return;
       }
       await fetchWorkshop();
-      setStatusMsg("Snow Globe entropy revealed and verified against commitment.");
+      setStatusMsg(
+        "Snow Globe entropy revealed and verified against commitment."
+      );
     } finally {
       setBusy(false);
     }
@@ -173,6 +195,80 @@ export default function WorkshopLobbyPage() {
       setStatusMsg(
         `Shuffled in ${data.attempts} attempt(s). All envelopes sealed!`
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const triggerDropout = async () => {
+    if (!identity) return;
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`/api/workshops/${code}/dropout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ elfId: identity.elfId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || "Could not request Chimney Collapse");
+        return;
+      }
+      setWorkshop(data);
+      setStatusMsg(
+        "Chimney Collapse opened (30s Cancel Window). Choose Fresh Season or Cancel."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelDropout = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/workshops/${code}/dropout/cancel`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setWorkshop(await res.json());
+        setStatusMsg("Chimney Collapse cancelled.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startFreshSeason = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/workshops/${code}/season/fresh`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setWorkshop(data.workshop);
+        setStatusMsg(
+          `DEAD SEASON ${data.deadEpoch}. Season ${data.newEpoch} started (Simulated 30s time-lock).`
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const triggerRevealDay = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/workshops/${code}/reveal-day`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setWorkshop(await res.json());
+        setStatusMsg(
+          "Reveal Day is open! Check The Ledger for the full replay audit."
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -344,8 +440,54 @@ export default function WorkshopLobbyPage() {
                 <Shuffle className="h-3.5 w-3.5" /> Run Dealer Shuffle
               </button>
             )}
+            {workshop.status === "SEALED" && (
+              <>
+                <button
+                  type="button"
+                  onClick={triggerRevealDay}
+                  disabled={busy}
+                  className="flex items-center gap-2 rounded-full bg-pine px-5 py-2.5 text-xs font-semibold text-night disabled:opacity-40"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Reveal Day
+                </button>
+                {identity && (
+                  <button
+                    type="button"
+                    onClick={triggerDropout}
+                    disabled={busy}
+                    className="flex items-center gap-2 rounded-full border border-crimson/50 bg-crimson/10 px-5 py-2.5 text-xs font-medium text-crimson hover:bg-crimson/20 disabled:opacity-40"
+                  >
+                    <Flame className="h-3.5 w-3.5" /> Chimney Collapse
+                  </button>
+                )}
+              </>
+            )}
+            {workshop.status === "DROPOUT_PENDING" && (
+              <>
+                <button
+                  type="button"
+                  onClick={startFreshSeason}
+                  disabled={busy}
+                  className="wax-shadow flex items-center gap-2 rounded-full bg-crimson px-5 py-2.5 text-xs font-medium text-parchment"
+                >
+                  <Flame className="h-3.5 w-3.5" /> Start Fresh Season
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelDropout}
+                  disabled={busy}
+                  className="rounded-full border border-parchment/20 px-5 py-2.5 text-xs text-parchment hover:border-brass"
+                >
+                  Cancel Collapse
+                </button>
+              </>
+            )}
           </div>
         </section>
+      </div>
+
+      <div className="mt-8">
+        <SleighRun />
       </div>
     </main>
   );
