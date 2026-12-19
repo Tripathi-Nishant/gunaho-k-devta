@@ -2,32 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Volume2, VolumeX, Sparkles } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 import {
-  burstFestiveConfetti,
   isSoundEnabled,
   playSleighChime,
   setSoundEnabled,
 } from "@/lib/festiveFx";
-
-const BULB_COLORS = [
-  "#F5C451",
-  "#D92638",
-  "#10B981",
-  "#93C5FD",
-  "#F5C451",
-  "#D92638",
-  "#10B981",
-  "#FAF3E0",
-  "#F5C451",
-  "#D92638",
-  "#10B981",
-  "#93C5FD",
-  "#F5C451",
-  "#D92638",
-  "#10B981",
-  "#FAF3E0",
-];
 
 function getDaysUntilChristmas(): number {
   const now = new Date();
@@ -53,70 +33,53 @@ export function FestiveHeader() {
     const next = !soundOn;
     setSoundOn(next);
     setSoundEnabled(next);
-    if (next) {
-      playSleighChime(true);
-    }
-  };
-
-  const ringBell = () => {
-    playSleighChime(true);
-    burstFestiveConfetti();
+    if (next) playSleighChime(true);
   };
 
   return (
-    <>
-      {/* Twinkling Winter Fairy Lights */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-between px-3 sm:px-8"
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brass/35 to-transparent" />
-        {BULB_COLORS.map((color, i) => (
-          <span
-            key={i}
-            className={`animate-twinkle relative mt-0.5 h-2 w-2 rounded-full ${
-              i > 9 ? "hidden sm:inline-block" : "inline-block"
-            }`}
-            style={{
-              backgroundColor: color,
-              boxShadow: `0 0 10px ${color}, 0 0 20px ${color}`,
-              animationDelay: `${(i % 5) * 0.45}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Top Floating Festive Bar */}
-      <header className="fixed inset-x-0 top-3 z-40 mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-parchment/10 bg-night/80 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-full border border-brass/25 bg-ink/80 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-parchment backdrop-blur-md transition hover:border-brass"
+          className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-parchment transition hover:text-brass"
         >
-          <Sparkles className="h-3.5 w-3.5 text-brass" />
-          <span className="hidden sm:inline">North Pole</span>
-          <span className="text-brass">2026</span>
+          <span className="h-2 w-2 rounded-full bg-crimson" />
+          <span>North Pole</span>
+          <span className="hidden text-frost/40 sm:inline">·</span>
+          <span className="hidden text-frost/70 sm:inline">
+            Postal Protocol
+          </span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <nav
+          aria-label="Primary navigation"
+          className="flex items-center gap-6 font-mono text-[11px] uppercase tracking-[0.18em] text-frost"
+        >
+          <Link href="/how-it-works" className="hidden transition hover:text-parchment sm:inline">
+            Academy
+          </Link>
+          <Link href="/verify" className="hidden transition hover:text-parchment sm:inline">
+            Ledger
+          </Link>
+          <Link href="/demo" className="transition hover:text-brass">
+            Demo
+          </Link>
+          <Link
+            href="/create"
+            className="border border-brass/40 px-3 py-1 text-brass transition hover:border-brass hover:bg-brass/10"
+          >
+            Open Workshop
+          </Link>
           {daysLeft !== null && (
-            <button
-              type="button"
-              onClick={ringBell}
-              title="Ring the Sleigh Bell!"
-              className="flex items-center gap-1.5 rounded-full border border-brass/30 bg-ink/80 px-3.5 py-1.5 font-mono text-[11px] text-brass backdrop-blur-md transition hover:border-brass hover:bg-brass/10"
-            >
-              <Bell className="h-3 w-3" />
-              {daysLeft === 0
-                ? "Christmas Day!"
-                : `${daysLeft}d to Christmas`}
-            </button>
+            <span className="hidden border-l border-parchment/10 pl-4 text-frost/60 md:inline">
+              {daysLeft === 0 ? "DEC 25" : `T-${daysLeft}D`}
+            </span>
           )}
-
           <button
             type="button"
             onClick={toggleSound}
-            aria-label={soundOn ? "Mute sleigh chimes" : "Enable sleigh chimes"}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-parchment/15 bg-ink/80 text-frost backdrop-blur-md transition hover:border-brass hover:text-brass"
+            aria-label={soundOn ? "Mute chimes" : "Enable chimes"}
+            className="text-frost/70 transition hover:text-brass"
           >
             {soundOn ? (
               <Volume2 className="h-3.5 w-3.5 text-pine" />
@@ -124,8 +87,8 @@ export function FestiveHeader() {
               <VolumeX className="h-3.5 w-3.5" />
             )}
           </button>
-        </div>
-      </header>
-    </>
+        </nav>
+      </div>
+    </header>
   );
 }
