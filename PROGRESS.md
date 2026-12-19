@@ -48,6 +48,11 @@
 - [x] `/w/[code]/me` — Press-and-hold wax seal envelope unwrap + privacy blur
 - [x] `/w/[code]/ledger` — Live 4-tick public verifier, commitments & hash-chained event log
 
+## Phase 7 & 8: Elf Academy, Verify & Docs (complete)
+- [x] `/how-it-works` — Interactive Elf Academy tamper lab (duplicate tag, forged sig, broken chain)
+- [x] `/verify` — Standalone Workshop Ledger lookup by code
+- [x] `README.md` — Full documentation, honest scope table, threat model & roadmap
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
