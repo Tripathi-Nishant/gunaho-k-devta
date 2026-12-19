@@ -67,6 +67,13 @@
 - [x] `packages/core/__tests__/protocol.test.ts` — Vitest suite covering shuffle, sealing, tags, tamper, auction, and replay
 - [x] `README.md` — Full documentation, honest scope table, threat model & roadmap
 
+## Hardening & Persistence Pass (complete)
+- [x] Drizzle + libSQL/SQLite persistence in `db/index.ts` & `lib/store.ts` (workshops, elves, edges, seasons, envelopes, confirmations, auctions, bids, wishlists, hotline, events)
+- [x] Pre-lock Forbidden Pairs matrix (`POST /api/workshops/[code]/constraints` + Lobby UI)
+- [x] Private Wishlist + Shipping Address + E2E-encrypted Santa Hotline UI in `/w/[code]/me` (Ed25519 authenticated)
+- [x] Ed25519 request-signature enforcement on Head Elf & mutating routes (`verifyElfAuth`), `CONFIRMING -> DROPOUT_PENDING`, cancel-window & <2-Elves guards
+- [x] Key Card JSON import UI + `.ics` export + `#k=` fragment preservation + completed Rescue Auction envelope reassignment
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
