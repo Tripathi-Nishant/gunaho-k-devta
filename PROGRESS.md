@@ -33,6 +33,14 @@
 - [x] `POST /api/workshops/[code]/entropy`, `/deal`, `/confirm`
 - [x] `GET /api/workshops/[code]/ledger`
 
+## Phase 3: Landing story (complete)
+- [x] `ProgressRail.tsx` — Brass left-edge rail with 6 notches & floating scene counter
+- [x] `SleighRoute.tsx` — Scroll-scrubbed SVG dashed path with riding wax-sealed envelope
+- [x] `StoryScenes.tsx` — All 6 scenes (`01 The Hat` → `06 Play`)
+- [x] `WhatThisProves.tsx` — Honest-scope proven vs not-proven/simulated table
+- [x] `WorkshopWallAndFaq.tsx` — Anonymous Wall of Workshops & FAQ accordion
+- [x] `app/page.tsx` — Full landing story wired with Hero, counter strip, and footer
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
