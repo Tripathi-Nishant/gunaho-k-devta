@@ -10,6 +10,8 @@
 - [x] Lenis + GSAP motion system & loader ("Sealing envelopes")
 - [x] Canvas 2D 3-layer parallax snow
 - [x] Empty route shells (`/`, `/create`, `/verify`, `/how-it-works`, `/demo`)
+- [x] `npm run build` passes (`@santa/core` tsc + `@santa/web` next build)
+- [x] `npm test` passes (6/6 Vitest tests in `@santa/core`)
 
 ## Phase 1: Crypto core (complete)
 - [x] `commit.ts` — SHA-256 commitments & HMAC seed derivation
