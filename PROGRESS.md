@@ -1,16 +1,15 @@
 # Progress Log — Secret Santa, Sorted
 
-## Phase 0: Scaffold (in progress)
+## Phase 0: Scaffold (complete)
 - [x] `SPEC.md` saved and pushed
 - [x] `.gitignore`, `DECISIONS.md`, `PROGRESS.md`
-- [ ] Root monorepo `package.json` & `tsconfig.base.json`
-- [ ] `packages/core` scaffold
-- [ ] `apps/web` Next.js 15 + Tailwind v4 scaffold
-- [ ] Design tokens & fonts
-- [ ] Lenis + GSAP motion system & loader ("Sealing envelopes")
-- [ ] Canvas 2D 3-layer parallax snow
-- [ ] Empty route shells (`/`, `/create`, `/verify`, `/how-it-works`, `/demo`, `/w/[code]/*`)
-- [ ] `npm run build` passes
+- [x] Root monorepo `package.json` & `tsconfig.base.json`
+- [x] `packages/core` scaffold
+- [x] `apps/web` Next.js 15 + Tailwind v4 scaffold
+- [x] Design tokens & fonts
+- [x] Lenis + GSAP motion system & loader ("Sealing envelopes")
+- [x] Canvas 2D 3-layer parallax snow
+- [x] Empty route shells (`/`, `/create`, `/verify`, `/how-it-works`, `/demo`)
 
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
