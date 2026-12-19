@@ -65,3 +65,54 @@ export function verifySignedRequest(
   seenNonces.set(meta.nonce, nowMs + CLOCK_WINDOW_MS);
   return { ok: true };
 }
+
+export function verifyElfAuth(
+  request: Request,
+  workshop: {
+    headElfId: string | null;
+    elves: Array<{ id: string; signPk: string; status: string }>;
+  },
+  bodyStr: string,
+  options: { requireHeadElf?: boolean; allowElfIds?: string[] } = {}
+): { ok: true; elfId: string } | { ok: false; status: number; error: string } {
+  const url = new URL(request.url);
+  const elfId = request.headers.get("x-elf-id");
+  const timestamp = request.headers.get("x-auth-timestamp") ?? "";
+  const nonce = request.headers.get("x-auth-nonce") ?? "";
+  const signature = request.headers.get("x-auth-signature") ?? "";
+
+  if (!elfId) {
+    return { ok: false, status: 401, error: "MISSING_ELF_AUTH" };
+  }
+
+  const elf = workshop.elves.find(
+    (e) => e.id === elfId && e.status !== "DROPPED"
+  );
+  if (!elf) {
+    return { ok: false, status: 401, error: "ELF_NOT_ACTIVE" };
+  }
+
+  if (options.requireHeadElf && workshop.headElfId !== elfId) {
+    if (!options.allowElfIds || !options.allowElfIds.includes(elfId)) {
+      return { ok: false, status: 403, error: "HEAD_ELF_REQUIRED" };
+    }
+  } else if (options.allowElfIds && !options.allowElfIds.includes(elfId)) {
+    return { ok: false, status: 403, error: "FORBIDDEN_CALLER" };
+  }
+
+  const res = verifySignedRequest({
+    method: request.method,
+    path: url.pathname,
+    body: bodyStr,
+    timestamp,
+    nonce,
+    signature,
+    signPublicKey: elf.signPk,
+  });
+
+  if (!res.ok) {
+    return { ok: false, status: 401, error: res.error ?? "UNAUTHORIZED" };
+  }
+
+  return { ok: true, elfId };
+}
