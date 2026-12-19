@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { ProgressRail } from "@/components/scenes/ProgressRail";
+import { SleighRoute } from "@/components/scenes/SleighRoute";
 import { InteractiveProtocolDemo } from "@/components/scenes/InteractiveProtocolDemo";
 import { StoryScenes } from "@/components/scenes/StoryScenes";
 import { WhatThisProves } from "@/components/scenes/WhatThisProves";
@@ -8,6 +10,8 @@ import { WorkshopWallAndFaq } from "@/components/scenes/WorkshopWallAndFaq";
 export default function HomePage() {
   return (
     <main className="relative bg-black text-zinc-100">
+      <SleighRoute />
+      <ProgressRail />
       {/* HERO */}
       <section className="mx-auto max-w-6xl px-6 pt-36 pb-20">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-zinc-950 px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
