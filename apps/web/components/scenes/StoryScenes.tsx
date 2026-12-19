@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Eye, KeyRound, Flame, Trophy, Shuffle } from "lucide-react";
+import { Check, EyeOff, KeyRound, Flame, Trophy, Shuffle } from "lucide-react";
 
 const TICKS = [
-  "All N signatures valid from distinct Elves",
+  "All N signatures valid from distinct participants",
   "All N blinded tags distinct (bijection holds)",
   "No self-gifts or forbidden edges (self-attested)",
   "Commitments, hash chain & envelope count match",
@@ -20,41 +20,38 @@ const RANKS = [
 
 export function StoryScenes() {
   return (
-    <div className="mx-auto max-w-6xl space-y-28 px-6 py-24 md:space-y-40">
-      {/* 01 / 06 · THE HAT */}
+    <div className="mx-auto max-w-6xl space-y-24 px-6 py-16 md:space-y-32">
+      {/* 01 / 06 */}
       <section
         id="scene-01"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
-            01 / 06 · The Hat
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            01 / 06 · The Problem
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            The hat has a problem.
-            <br />
-            It has a <span className="italic text-crimson">person</span> holding
-            it.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            The hat has a problem. Someone is holding it.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
+          <p className="mt-5 max-w-lg text-zinc-400">
             Traditional draws rely on one organizer not peeking, or a random
-            website asking for blind trust. If a single person can see the full
-            mapping, the magic is already broken.
+            website asking for blind trust. Separating computing from knowing
+            eliminates single-party visibility.
           </p>
         </div>
-        <div className="card-ink relative overflow-hidden p-8">
-          <div className="flex items-center justify-between border-b border-parchment/10 pb-4 font-mono text-xs text-frost">
-            <span>HAT_DRAW.LEGACY</span>
-            <span className="flex items-center gap-1.5 text-crimson">
-              <Eye className="h-4 w-4" /> PEEK DETECTED
+        <div className="rounded-xl border border-white/10 bg-[#09090B] p-6">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3 font-mono text-xs text-zinc-500">
+            <span>NAIVE_DRAW.LOG</span>
+            <span className="flex items-center gap-1.5 text-red-400">
+              <EyeOff className="h-3.5 w-3.5" /> CENTRALIZED TRUST
             </span>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 font-mono text-sm">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 font-mono text-xs">
             {["Alice → ???", "Bob → ???", "Clara → ???", "Devon → ???"].map(
               (line) => (
                 <div
                   key={line}
-                  className="rounded-lg border border-crimson/35 bg-crimson/10 px-4 py-3 text-parchment/90"
+                  className="rounded-lg border border-red-500/25 bg-red-500/5 px-3.5 py-2.5 text-zinc-300"
                 >
                   {line}
                 </div>
@@ -64,84 +61,74 @@ export function StoryScenes() {
         </div>
       </section>
 
-      {/* 02 / 06 · SEAL */}
+      {/* 02 / 06 */}
       <section
         id="scene-02"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
-        <div className="card-ink order-2 p-8 lg:order-1">
-          <div className="flex items-center gap-3 text-brass">
-            <KeyRound className="h-6 w-6" />
-            <span className="font-mono text-xs uppercase tracking-[0.2em]">
-              Client-Side X25519 + Ed25519
-            </span>
+        <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
+          <div className="flex items-center gap-2.5 font-mono text-xs uppercase tracking-widest text-zinc-400">
+            <KeyRound className="h-4 w-4 text-amber-400" />
+            <span>Client-Side X25519 + Ed25519</span>
           </div>
-          <div className="mt-6 rounded-xl border border-brass/25 bg-night/80 p-6 text-center">
-            <div className="wax-shadow mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-parchment/25 bg-crimson font-display text-2xl italic text-parchment">
-              S
-            </div>
-            <p className="mt-5 font-mono text-xs text-frost">
-              box(pk_elf, f(elf))
-            </p>
-            <p className="mt-2 truncate font-mono text-[11px] text-brass/80">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black p-5 font-mono text-xs">
+            <p className="text-zinc-300">box(pk_giver, f(giver))</p>
+            <p className="mt-2 truncate text-zinc-500">
               ephemeral_pk: 7f9c4e12...a802d3b1 · nonce: 91b3...44f0
             </p>
           </div>
         </div>
         <div className="order-1 lg:order-2">
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
-            02 / 06 · Seal
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            02 / 06 · Asymmetric Sealing
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            Lock every answer in its{" "}
-            <span className="italic text-brass">own</span> envelope.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            Every assignment locked in its own sealed box.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
-            Every Elf forges a brass keypair in their browser. Secret keys never
-            leave IndexedDB. Each assignment is sealed to its giver&apos;s
-            public key using an ephemeral sender key so even ciphertexts stay
-            anonymous.
+          <p className="mt-5 max-w-lg text-zinc-400">
+            Each browser generates X25519 + Ed25519 keys locally and stores them
+            in browser storage with an exportable Key Card. Ciphertexts use
+            ephemeral sender keys so nothing links sender to receiver.
           </p>
         </div>
       </section>
 
-      {/* 03 / 06 · SHUFFLE */}
+      {/* 03 / 06 */}
       <section
         id="scene-03"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
-            03 / 06 · Shuffle
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            03 / 06 · Committed Shuffle
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            A fair shuffle, <span className="italic text-brass">committed</span>{" "}
-            before anyone looks.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            Fair shuffle, committed before anyone unwraps.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
-            Hopcroft-Karp checks feasibility first. Every Elf shakes the Snow
-            Globe for entropy, combined with the server&apos;s committed salt.
-            The permutation is hashed and sealed before a single envelope is
-            opened.
+          <p className="mt-5 max-w-lg text-zinc-400">
+            Hopcroft-Karp bipartite matching verifies feasibility first.
+            Participant entropy and a committed server salt seed a SHA-256
+            counter-stream Fisher-Yates shuffle with rejection sampling.
           </p>
         </div>
-        <div className="card-ink p-8 font-mono text-xs">
-          <div className="flex items-center justify-between text-brass">
+        <div className="rounded-xl border border-white/10 bg-[#09090B] p-6 font-mono text-xs">
+          <div className="flex items-center justify-between text-zinc-300">
             <span className="flex items-center gap-2">
-              <Shuffle className="h-4 w-4" /> SHA-256 Counter Stream
+              <Shuffle className="h-4 w-4 text-amber-400" /> SHA-256 Counter
+              Stream
             </span>
-            <span>attempt #4</span>
+            <span className="text-zinc-500">attempt #4</span>
           </div>
-          <div className="mt-5 space-y-2.5 text-frost">
-            <div className="flex justify-between rounded border border-parchment/10 bg-night/70 px-3 py-2">
+          <div className="mt-4 space-y-2 text-zinc-400">
+            <div className="flex justify-between rounded border border-white/10 bg-black px-3 py-2">
               <span>salt_commit</span>
-              <span className="text-parchment">9c4a18...e7b2</span>
+              <span className="text-zinc-200">9c4a18...e7b2</span>
             </div>
-            <div className="flex justify-between rounded border border-parchment/10 bg-night/70 px-3 py-2">
+            <div className="flex justify-between rounded border border-white/10 bg-black px-3 py-2">
               <span>participants_commit</span>
-              <span className="text-parchment">3f810c...5a9d</span>
+              <span className="text-zinc-200">3f810c...5a9d</span>
             </div>
-            <div className="flex justify-between rounded border border-pine/40 bg-pine/10 px-3 py-2 text-pine">
+            <div className="flex justify-between rounded border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-emerald-400">
               <span>perm_commit</span>
               <span>a4d2f9...0c17</span>
             </div>
@@ -149,23 +136,23 @@ export function StoryScenes() {
         </div>
       </section>
 
-      {/* 04 / 06 · PROVE */}
+      {/* 04 / 06 */}
       <section
         id="scene-04"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
-        <div className="card-ink order-2 p-8 lg:order-1">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-pine">
-            Public Ledger · Live Status
+        <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
+          <p className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+            Public Ledger · 4 Checks
           </p>
-          <ul className="mt-5 space-y-3">
+          <ul className="mt-4 space-y-2.5">
             {TICKS.map((label) => (
               <li
                 key={label}
-                className="flex items-center gap-3 rounded-lg border border-pine/30 bg-pine/10 px-4 py-3 text-sm text-parchment"
+                className="flex items-center gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-sm text-zinc-200"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pine text-night">
-                  <Check className="h-4 w-4" strokeWidth={3} />
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
                 </span>
                 {label}
               </li>
@@ -173,76 +160,73 @@ export function StoryScenes() {
           </ul>
         </div>
         <div className="order-1 lg:order-2">
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-pine">
-            04 / 06 · Prove
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            04 / 06 · Distributed Audit
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            Four green ticks.
-            <br />
-            <span className="italic text-pine">Zero</span> pairings.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            Four green ticks. Zero pairings exposed.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
-            Each Elf decrypts locally, checks their rules, and posts a signed
-            blinded tag <code className="font-mono text-brass">HMAC(k, recipient)</code>.
-            Anyone can verify fairness from public data without learning a
-            single match before Reveal Day.
+          <p className="mt-5 max-w-lg text-zinc-400">
+            Each participant decrypts locally, checks constraints, and posts a
+            signed blinded tag <code className="font-mono text-zinc-200">HMAC(k, recipient)</code>.
+            Anyone can verify fairness from public data without learning any
+            match before Reveal Day.
           </p>
         </div>
       </section>
 
-      {/* 05 / 06 · COLLAPSE */}
+      {/* 05 / 06 */}
       <section
         id="scene-05"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-crimson">
-            05 / 06 · Collapse
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            05 / 06 · Dropout Recovery
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            When someone drops out, the old draw{" "}
-            <span className="italic text-crimson">dies</span>. Nothing leaks.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            When someone drops out, the old epoch dies.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
-            <strong>Fresh Season</strong> kills the old epoch completely and
-            re-draws over the remaining Elves behind a simulated 30s time-lock.
-            Or pick <strong>Rescue Auction</strong> for a fast Hero Points patch
-            with explicit trade-offs.
+          <p className="mt-5 max-w-lg text-zinc-400">
+            <strong>Fresh Season</strong> isolates the old epoch permanently and
+            re-draws over remaining participants behind a simulated 30s
+            time-lock. Or use <strong>Rescue Auction</strong> for a fast Hero
+            Points reassignment.
           </p>
         </div>
-        <div className="card-ink p-8">
-          <div className="flex items-center justify-between border-b border-crimson/30 pb-4">
-            <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-crimson">
+        <div className="rounded-xl border border-white/10 bg-[#09090B] p-6">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-red-400">
               <Flame className="h-4 w-4" /> Chimney Collapse
             </span>
-            <span className="rounded border border-crimson px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-crimson">
+            <span className="rounded border border-red-500/40 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-red-400">
               DEAD SEASON
             </span>
           </div>
-          <p className="mt-5 font-mono text-xs leading-relaxed text-frost">
-            Season 1 ciphertexts moved out of reach. Zero references carried
-            into Season 2. Fresh salt, fresh entropy, fresh commitments.
+          <p className="mt-4 font-mono text-xs leading-relaxed text-zinc-400">
+            Season 1 ciphertexts moved to dead storage. Zero references carried
+            into Season 2. Fresh salt, fresh seed, fresh commitments.
           </p>
         </div>
       </section>
 
-      {/* 06 / 06 · PLAY */}
+      {/* 06 / 06 */}
       <section
         id="scene-06"
-        className="grid min-h-[75vh] items-center gap-12 lg:grid-cols-2"
+        className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
-        <div className="card-ink order-2 p-8 lg:order-1">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-brass">
-            <Trophy className="h-4 w-4" /> Workshop Ranks
+        <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-zinc-400">
+            <Trophy className="h-4 w-4 text-amber-400" /> Progression &amp; XP
           </div>
-          <div className="mt-5 space-y-2.5">
+          <div className="mt-4 space-y-2">
             {RANKS.map((r) => (
               <div
                 key={r.name}
-                className="flex items-center justify-between rounded-lg border border-parchment/10 bg-night/70 px-4 py-2.5 text-sm"
+                className="flex items-center justify-between rounded-lg border border-white/10 bg-black px-4 py-2 text-sm"
               >
-                <span className="text-parchment">{r.name}</span>
-                <span className="font-mono text-xs text-brass">
+                <span className="text-zinc-200">{r.name}</span>
+                <span className="font-mono text-xs text-amber-400">
                   {r.xp} XP
                 </span>
               </div>
@@ -250,29 +234,28 @@ export function StoryScenes() {
           </div>
         </div>
         <div className="order-1 lg:order-2">
-          <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
-            06 / 06 · Play
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+            06 / 06 · Engagement
           </p>
-          <h2 className="mt-4 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[1.02] text-parchment">
-            Make it a <span className="italic text-brass">game</span>.
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+            Built for real groups, not just demos.
           </h2>
-          <p className="mt-6 max-w-lg text-frost">
-            Earn XP for forging keys, shaking the Snow Globe, confirming your
-            envelope, and running Verify as an Elf. Fill the Nice List fairness
-            meter to stamp your Workshop Certified Fair.
+          <p className="mt-5 max-w-lg text-zinc-400">
+            Private wishlists, cross-city shipping notes, E2E-encrypted Santa
+            Hotline chat, `.ics` calendar export, and Key Card backup.
           </p>
-          <div className="mt-8 flex flex-wrap gap-4">
+          <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/create"
-              className="wax-shadow rounded-full bg-crimson px-6 py-3 text-sm font-medium text-parchment transition hover:bg-crimson-hover"
+              className="rounded-lg bg-white px-5 py-2.5 text-sm font-medium text-black transition hover:bg-zinc-200"
             >
-              Open your Workshop
+              Open a Workshop
             </Link>
             <Link
               href="/demo"
-              className="rounded-full border border-parchment/20 px-6 py-3 text-sm font-medium text-parchment transition hover:border-brass"
+              className="rounded-lg border border-white/15 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/35"
             >
-              Try the 2-minute demo
+              Try 8-Bot Demo
             </Link>
           </div>
         </div>
