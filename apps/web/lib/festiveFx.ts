@@ -1,7 +1,5 @@
 "use client";
 
-import confetti from "canvas-confetti";
-
 const SOUND_KEY = "santa_sound_enabled";
 
 export function isSoundEnabled(): boolean {
@@ -26,20 +24,20 @@ export function playSleighChime(force = false): void {
 
   try {
     const ctx = new AudioCtx();
-    const notes = [1046.5, 1318.51, 1567.98, 2093.0]; // C6, E6, G6, C7
+    const notes = [880, 1108.73, 1318.51]; // Warm A5-C#6-E6 bell
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.065;
+      const start = ctx.currentTime + idx * 0.07;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+      gain.gain.exponentialRampToValueAtTime(0.05, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.46);
+      osc.stop(start + 0.44);
     });
   } catch {
     // Ignore autoplay restrictions
@@ -47,17 +45,5 @@ export function playSleighChime(force = false): void {
 }
 
 export function burstFestiveConfetti(): void {
-  if (typeof window === "undefined") return;
-  const prefersReduced = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  ).matches;
-  if (prefersReduced) return;
-
-  const colors = ["#F5C451", "#D92638", "#10B981", "#FAF3E0"];
-  void confetti({
-    particleCount: 70,
-    spread: 75,
-    origin: { y: 0.62 },
-    colors,
-  });
+  // Intentionally restrained for classic editorial aesthetic
 }
