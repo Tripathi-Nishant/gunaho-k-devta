@@ -124,6 +124,7 @@ export interface StoredWorkshop {
   auction: StoredAuction | null;
   wishlists: Record<string, StoredWishlist>;
   hotlineMessages: StoredHotlineMessage[];
+  guesses: Record<string, string>; // elfId -> guessedSantaId
   events: ChainedEvent[];
   createdAt: string;
 }
@@ -178,6 +179,7 @@ export async function createWorkshop(input: {
     auction: null,
     wishlists: {},
     hotlineMessages: [],
+    guesses: {},
     events: [genesisEvent],
     createdAt: now,
   };
@@ -377,6 +379,7 @@ async function loadWorkshopFromDb(
       replyPk: m.replyPk,
       createdAt: m.createdAt,
     })),
+    guesses: {},
     events: eventRows
       .sort((a, b) => a.seq - b.seq)
       .map((ev, idx) => ({
