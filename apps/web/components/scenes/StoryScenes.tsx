@@ -1,7 +1,12 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Check, EyeOff, KeyRound, Flame, Trophy, Shuffle } from "lucide-react";
+
+gsap.registerPlugin(ScrollTrigger);
 
 const TICKS = [
   "All N signatures valid from distinct participants",
@@ -19,11 +24,43 @@ const RANKS = [
 ];
 
 export function StoryScenes() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced || !containerRef.current) return;
+
+    const ctx = gsap.context(() => {
+      const sections = gsap.utils.toArray<HTMLElement>("[data-story-scene]");
+      for (const sec of sections) {
+        gsap.from(sec, {
+          y: 36,
+          opacity: 0,
+          duration: 0.75,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: sec,
+            start: "top 82%",
+            once: true,
+          },
+        });
+      }
+    }, containerRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-24 px-6 py-16 md:space-y-32">
+    <div
+      ref={containerRef}
+      className="mx-auto max-w-6xl space-y-24 px-6 py-16 md:space-y-32"
+    >
       {/* 01 / 06 */}
       <section
         id="scene-01"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
@@ -64,6 +101,7 @@ export function StoryScenes() {
       {/* 02 / 06 */}
       <section
         id="scene-02"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
@@ -96,6 +134,7 @@ export function StoryScenes() {
       {/* 03 / 06 */}
       <section
         id="scene-03"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
@@ -139,6 +178,7 @@ export function StoryScenes() {
       {/* 04 / 06 */}
       <section
         id="scene-04"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
@@ -178,6 +218,7 @@ export function StoryScenes() {
       {/* 05 / 06 */}
       <section
         id="scene-05"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div>
@@ -213,6 +254,7 @@ export function StoryScenes() {
       {/* 06 / 06 */}
       <section
         id="scene-06"
+        data-story-scene
         className="grid items-center gap-12 border-t border-white/10 pt-16 lg:grid-cols-2"
       >
         <div className="order-2 rounded-xl border border-white/10 bg-[#09090B] p-6 lg:order-1">
