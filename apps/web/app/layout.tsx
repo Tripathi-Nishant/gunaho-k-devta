@@ -4,6 +4,7 @@ import "./globals.css";
 import { MotionProvider } from "@/lib/motion";
 import { WaxLoader } from "@/components/ui/WaxLoader";
 import { SnowCanvas } from "@/components/ui/SnowCanvas";
+import { FestiveHeader } from "@/components/ui/FestiveHeader";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -43,6 +44,7 @@ export default function RootLayout({
       <body className="font-sans antialiased selection:bg-crimson/40 selection:text-parchment">
         <WaxLoader />
         <SnowCanvas />
+        <FestiveHeader />
         <div className="film-grain" aria-hidden="true" />
         <MotionProvider>
           <div className="relative z-20">{children}</div>
