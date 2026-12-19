@@ -48,9 +48,11 @@
 - [x] `/w/[code]/me` — Press-and-hold wax seal envelope unwrap + privacy blur
 - [x] `/w/[code]/ledger` — Live 4-tick public verifier, commitments & hash-chained event log
 
-## Phase 7 & 8: Elf Academy, Verify & Docs (complete)
+## Phase 7 & 8: Elf Academy, Verify, Demo & Docs (complete)
 - [x] `/how-it-works` — Interactive Elf Academy tamper lab (duplicate tag, forged sig, broken chain)
 - [x] `/verify` — Standalone Workshop Ledger lookup by code
+- [x] `/demo` — 8-bot real `@santa/core` demo with tamper toggle, Chaos Button (Fresh Season), and Reveal Day replay
+- [x] `packages/core/__tests__/protocol.test.ts` — Vitest suite covering shuffle, sealing, tags, tamper, auction, and replay
 - [x] `README.md` — Full documentation, honest scope table, threat model & roadmap
 
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
