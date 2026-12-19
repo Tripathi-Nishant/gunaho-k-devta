@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --night: #0a0b0e;
-  --ink: #111318;
-  --border-subtle: rgba(237, 230, 214, 0.1);
-  --parchment: #ede6d6;
-  --crimson: #8f1d2c;
-  --crimson-hover: #a82436;
-  --pine: #2d7a62;
-  --brass: #c5a059;
-  --frost: #8e98a8;
-  --radius-card: 10px;
+  --night: #000000;
+  --ink: #09090b;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --parchment: #fafafa;
+  --crimson: #dc2626;
+  --crimson-hover: #ef4444;
+  --pine: #10b981;
+  --brass: #e5b84b;
+  --frost: #a1a1aa;
+  --radius-card: 12px;
 }
 
 @theme inline {
@@ -22,47 +22,32 @@
   --color-pine: var(--pine);
   --color-brass: var(--brass);
   --color-frost: var(--frost);
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-display: var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 html,
 body {
-  background-color: var(--night);
-  color: var(--parchment);
+  background-color: #000000;
+  color: #fafafa;
   overflow-x: hidden;
 }
 
 body {
-  background-image: radial-gradient(
-    ellipse 70% 50% at 50% 0%,
-    rgba(197, 160, 89, 0.055),
-    transparent 65%
-  );
   min-height: 100vh;
-}
-
-.film-grain {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .wax-shadow {
   box-shadow:
-    0 12px 28px -10px rgba(143, 29, 44, 0.65),
-    inset 0 1px 0 rgba(237, 230, 214, 0.16);
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 12px 32px -12px rgba(220, 38, 38, 0.5);
 }
 
 .card-ink {
-  background: var(--ink);
-  border: 1px solid var(--border-subtle);
+  background: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-card);
-  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.7);
 }
 
 @media (prefers-reduced-motion: reduce) {
