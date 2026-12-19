@@ -53,4 +53,12 @@ export const wishlistSchema = z.object({
       })
     )
     .max(15),
+  shipping: z
+    .object({
+      city: z.string().trim().max(60).optional(),
+      address: z.string().trim().max(180).optional(),
+      deliveryNote: z.string().trim().max(160).optional(),
+    })
+    .optional()
+    .default({}),
 });
