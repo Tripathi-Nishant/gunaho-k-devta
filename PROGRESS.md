@@ -11,6 +11,17 @@
 - [x] Canvas 2D 3-layer parallax snow
 - [x] Empty route shells (`/`, `/create`, `/verify`, `/how-it-works`, `/demo`)
 
+## Phase 1: Crypto core (complete)
+- [x] `commit.ts` — SHA-256 commitments & HMAC seed derivation
+- [x] `shuffle.ts` — Hopcroft-Karp feasibility + seeded Fisher-Yates rejection sampling
+- [x] `seal.ts` — X25519 sealed boxes & Ed25519 signing/verification
+- [x] `tags.ts` — HMAC-SHA256 blinded tags & `verifyTagSetAsElf`
+- [x] `events.ts` — Append-only hash-chained event log
+- [x] `epochs.ts` — Workshop state machine & Fresh Season helpers
+- [x] `auction.ts` — Sealed-bid Rescue Auction commit/reveal & tie-breaking
+- [x] `verify.ts` — 4-tick Ledger verifier & Reveal Day replay audit
+- [x] `index.ts` — Barrel exports
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
