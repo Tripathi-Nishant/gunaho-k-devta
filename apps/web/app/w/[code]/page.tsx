@@ -21,6 +21,7 @@ import {
 } from "@/lib/keystore";
 import { SleighRun } from "@/components/game/SleighRun";
 import { SnowGlobeShake } from "@/components/game/SnowGlobeShake";
+import { burstFestiveConfetti, playSleighChime } from "@/lib/festiveFx";
 import {
   KeyRound,
   Lock,
@@ -277,6 +278,8 @@ export default function WorkshopLobbyPage() {
         return;
       }
       setWorkshop(data.workshop);
+      burstFestiveConfetti();
+      playSleighChime();
       setStatusMsg(
         `Shuffled in ${data.attempts} attempt(s). All envelopes sealed!`
       );
@@ -438,6 +441,8 @@ export default function WorkshopLobbyPage() {
       );
       if (res.ok) {
         setWorkshop(await res.json());
+        burstFestiveConfetti();
+        playSleighChime();
         setStatusMsg(
           "Reveal Day is open! Check The Ledger for the full replay audit."
         );

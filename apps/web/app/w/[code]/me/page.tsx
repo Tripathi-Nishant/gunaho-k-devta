@@ -23,6 +23,7 @@ import {
   signedFetch,
   type ElfIdentity,
 } from "@/lib/keystore";
+import { burstFestiveConfetti, playSleighChime } from "@/lib/festiveFx";
 import {
   ShieldCheck,
   Lock,
@@ -253,6 +254,8 @@ export default function MyEnvelopePage() {
       setPayload(decrypted);
       setConfirmed(Boolean(envData.alreadyConfirmed));
       setOpened(true);
+      burstFestiveConfetti();
+      playSleighChime();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to decrypt envelope."
