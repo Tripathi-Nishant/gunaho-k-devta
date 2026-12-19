@@ -44,18 +44,17 @@ export function SnowCanvas() {
     resize();
 
     const flakeCount = width < 640 ? 48 : width < 1280 ? 85 : 120;
-    const flakes: Flake[] = Array.from({ length: flakeCount }, (_, idx) => {
+    const flakes: Flake[] = Array.from({ length: flakeCount }, () => {
       const layer = (Math.floor(Math.random() * 3) as 0 | 1 | 2);
-      const gold = idx % 7 === 0;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: gold ? 1.5 : layer === 0 ? 1.2 : layer === 1 ? 2.0 : 3.0,
-        speedY: (layer + 1) * 0.45 + Math.random() * 0.4,
-        driftX: (Math.random() - 0.5) * 0.45,
-        alpha: gold ? 0.65 : layer === 0 ? 0.3 : layer === 1 ? 0.52 : 0.78,
+        r: layer === 0 ? 0.9 : layer === 1 ? 1.4 : 2.1,
+        speedY: (layer + 1) * 0.35 + Math.random() * 0.3,
+        driftX: (Math.random() - 0.5) * 0.3,
+        alpha: layer === 0 ? 0.16 : layer === 1 ? 0.28 : 0.45,
         layer,
-        gold,
+        gold: false,
       };
     });
 
