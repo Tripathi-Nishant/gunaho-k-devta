@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { MotionProvider } from "@/lib/motion";
+import { WaxLoader } from "@/components/ui/WaxLoader";
+import { SnowCanvas } from "@/components/ui/SnowCanvas";
 import { FestiveHeader } from "@/components/ui/FestiveHeader";
 
 const inter = Inter({
@@ -30,6 +32,8 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-black font-sans text-parchment antialiased selection:bg-white/20 selection:text-white">
+        <WaxLoader />
+        <SnowCanvas />
         <FestiveHeader />
         <MotionProvider>
           <div className="relative z-20">{children}</div>
