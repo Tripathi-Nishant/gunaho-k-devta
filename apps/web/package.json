@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@libsql/client": "^0.14.0",
     "@santa/core": "0.1.0",
+    "drizzle-orm": "^0.38.3",
     "framer-motion": "^11.15.0",
     "gsap": "^3.12.7",
     "howler": "^2.2.4",
