@@ -22,6 +22,17 @@
 - [x] `verify.ts` — 4-tick Ledger verifier & Reveal Day replay audit
 - [x] `index.ts` — Barrel exports
 
+## Phase 2: Backend (complete)
+- [x] `db/schema.ts` — Full Drizzle SQLite schema
+- [x] `lib/validation.ts` — Zod validation schemas
+- [x] `lib/auth.ts` — Ed25519 request-signature verifier + 60s nonce replay cache
+- [x] `lib/rateLimit.ts` — Per-IP rate limiter & `ELF-XXXX` code generator
+- [x] `lib/store.ts` — Zero-plaintext runtime workshop store
+- [x] `POST /api/workshops`, `GET /api/workshops/[code]`
+- [x] `POST /api/workshops/[code]/join`, `/lock`
+- [x] `POST /api/workshops/[code]/entropy`, `/deal`, `/confirm`
+- [x] `GET /api/workshops/[code]/ledger`
+
 ## Acceptance Criteria Checklist (from SPEC.md Section 8)
 - [ ] 1. 8-Elf draw with 3 forbidden edges succeeds cleanly
 - [ ] 2. DB dump contains no plaintext assignment after Dealer finishes
