@@ -56,6 +56,23 @@ export interface StoredAuction {
   createdAt: string;
 }
 
+export interface WishlistItem {
+  title: string;
+  url?: string;
+  note?: string;
+  price?: string;
+}
+
+export interface StoredHotlineMessage {
+  id: string;
+  seasonNumber: number;
+  toElfId: string;
+  ciphertext: string;
+  mailboxId: string;
+  replyPk: string;
+  createdAt: string;
+}
+
 export interface StoredWorkshop {
   id: string;
   code: string;
@@ -78,6 +95,8 @@ export interface StoredWorkshop {
   seasons: StoredSeason[];
   deadSeasons: StoredSeason[]; // Isolated dead epochs — never served to clients
   auction: StoredAuction | null;
+  wishlists: Record<string, WishlistItem[]>;
+  hotlineMessages: StoredHotlineMessage[];
   events: ChainedEvent[];
   createdAt: string;
 }
@@ -129,6 +148,8 @@ export function createWorkshop(input: {
     seasons: [],
     deadSeasons: [],
     auction: null,
+    wishlists: {},
+    hotlineMessages: [],
     events: [genesisEvent],
     createdAt: now,
   };
