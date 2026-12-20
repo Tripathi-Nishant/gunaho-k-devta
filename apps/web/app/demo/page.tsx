@@ -20,22 +20,33 @@ import {
   shuffleAssignments,
   signConfirmation,
   verifyLedgerTicks,
+  verifyTagSetAsElf,
   type ChainedEvent,
   type ElfConfirmation,
+  type ForbiddenEdge,
   type LedgerTick,
 } from "@santa/core";
 import { hexToBytes } from "@noble/hashes/utils";
-import { Check, X, Sparkles, AlertTriangle, Play, Flame } from "lucide-react";
+import { soundEngine } from "@/lib/sound";
+import {
+  AlertTriangle,
+  Check,
+  Flame,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
 
 const BOT_NAMES = [
-  "Pip",
-  "Bramble",
-  "Clover",
-  "Tinsel",
-  "Juniper",
-  "Nutmeg",
-  "Cinder",
-  "Holly",
+  "Pip (NYC)",
+  "Bramble (SF)",
+  "Clover (Austin)",
+  "Tinsel (Chicago)",
+  "Juniper (Seattle)",
+  "Nutmeg (Boston)",
+  "Cinder (Denver)",
+  "Holly (Miami)",
 ];
 
 interface DemoState {
@@ -49,6 +60,8 @@ interface DemoState {
   tampered: boolean;
   revealed: boolean;
   revealValid: boolean | null;
+  elfVerifyMsg: string | null;
+  forbiddenEdges: ForbiddenEdge[];
   pairings: Array<{ giver: string; receiver: string }>;
   bots: Array<{ id: string; name: string; signPk: string; signSk: string }>;
   confirmations: ElfConfirmation[];
@@ -81,10 +94,20 @@ export default function DemoPage() {
       };
     });
 
+    // 3 realistic off-limits pairs when 6+ bots are active
+    const forbiddenEdges: ForbiddenEdge[] =
+      bots.length >= 6
+        ? [
+            { from: bots[0]!.id, to: bots[1]!.id },
+            { from: bots[2]!.id, to: bots[3]!.id },
+            { from: bots[4]!.id, to: bots[5]!.id },
+          ]
+        : [];
+
     const participantsCommit = commitParticipants(
       bots.map((b) => `${b.box.publicKey}:${b.sign.publicKey}`)
     );
-    const constraintsCommit = commitConstraints([]);
+    const constraintsCommit = commitConstraints(forbiddenEdges);
     const seedHex = deriveSeed(
       hexToBytes(saltHex),
       participantsCommit,
@@ -94,7 +117,7 @@ export default function DemoPage() {
 
     const shuffled = shuffleAssignments(
       bots.map((b) => b.id),
-      [],
+      forbiddenEdges,
       seedHex
     );
     const permCommit = commitPermutation(shuffled.mapping, saltHex);
@@ -138,6 +161,7 @@ export default function DemoPage() {
       permutationCommit: permCommit,
     });
 
+    soundEngine.play("reveal");
     setState({
       epoch,
       roomKey,
@@ -149,6 +173,8 @@ export default function DemoPage() {
       tampered: false,
       revealed: false,
       revealValid: null,
+      elfVerifyMsg: null,
+      forbiddenEdges,
       pairings: bots.map((b) => ({
         giver: b.name,
         receiver: nameById.get(shuffled.mapping[b.id]!) ?? "?",
@@ -192,15 +218,32 @@ export default function DemoPage() {
       constraintsCommit: state.constraintsCommit,
       permutationCommit: state.permCommit,
     });
+    soundEngine.play("click");
     setState({ ...state, tampered: nextTampered, ticks: audit.ticks });
+  };
+
+  const runVerifyAsElf = () => {
+    if (!state) return;
+    const res = verifyTagSetAsElf(
+      state.roomKey,
+      state.bots.map((b) => b.id),
+      state.confirmations.map((c) => c.tag)
+    );
+    soundEngine.play("chime");
+    setState({
+      ...state,
+      elfVerifyMsg: res.valid
+        ? `Verified locally with #k=: all ${state.bots.length} blinded HMAC tags match the participants 1-to-1.`
+        : `Tag mismatch: ${res.missingCount} missing, ${res.extraCount} extra.`,
+    });
   };
 
   const triggerChaos = () => {
     if (!state) return;
-    // Fresh Season: drop one bot and run a statistically independent re-draw
     const nextEpoch = state.epoch + 1;
     const remaining = state.bots.slice(0, -1).map((b) => b.name);
     if (remaining.length >= 2) {
+      soundEngine.play("stamp");
       runDemo(nextEpoch, remaining);
     }
   };
@@ -209,34 +252,39 @@ export default function DemoPage() {
     if (!state) return;
     const replay = replayRevealDayAudit({
       elfIds: state.bots.map((b) => b.id),
-      forbiddenEdges: [],
+      forbiddenEdges: state.forbiddenEdges,
       seedHex: state.seedHex,
       saltHex: state.saltHex,
       expectedPermutationCommit: state.permCommit,
     });
+    soundEngine.play("reveal");
     setState({ ...state, revealed: true, revealValid: replay.valid });
   };
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-16">
+    <main className="mx-auto min-h-screen max-w-5xl px-6 pt-28 pb-20">
       <Link
         href="/"
-        className="font-mono text-xs uppercase tracking-[0.22em] text-frost hover:text-brass"
+        className="font-mono text-xs uppercase tracking-[0.22em] text-champagne hover:text-cream"
       >
         ← Operation North Pole
       </Link>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-crimson">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-champagne">
             Director&apos;s Cut · Real @santa/core Crypto
           </p>
-          <h1 className="mt-2 font-display text-4xl text-parchment md:text-5xl">
-            2-Minute <span className="italic text-brass">Demo</span>
+          <h1 className="mt-2 font-serif-editorial text-4xl font-semibold text-cream md:text-5xl">
+            2-Minute{" "}
+            <span className="font-script text-5xl font-normal text-champagne md:text-6xl">
+              Demo
+            </span>
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-frost">
-            Runs real X25519 sealed boxes, Ed25519 signatures, HMAC blinded tags,
-            Fresh Season re-draws, and Reveal Day replay directly in your browser.
+          <p className="mt-2 max-w-xl text-sm text-sage">
+            Runs an 8-city Secret Santa draw with 3 off-limits pairs using real
+            X25519 sealed boxes, Ed25519 signatures, blinded HMAC tags, Fresh
+            Season re-draws, and Reveal Day replay.
           </p>
         </div>
 
@@ -244,27 +292,61 @@ export default function DemoPage() {
           type="button"
           onClick={() => runDemo(1, BOT_NAMES)}
           disabled={running}
-          className="wax-shadow flex items-center gap-2 rounded-full bg-crimson px-6 py-3 text-sm font-medium text-parchment hover:bg-crimson-hover"
+          className="wax-shadow flex items-center gap-2 rounded-full bg-xmas-red px-6 py-3 text-sm font-semibold text-cream hover:bg-burgundy"
         >
-          <Play className="h-4 w-4" />
+          <Play className="h-4 w-4 text-champagne" />
           {state ? "Restart 8-Bot Draw" : "Start 8-Bot Draw"}
         </button>
       </div>
 
+      {/* 2-Minute Judge Script */}
+      <section className="mt-8 rounded-2xl border border-champagne/30 bg-pine-deep/80 p-5">
+        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-champagne">
+          Guided Walkthrough
+        </p>
+        <div className="mt-3 grid gap-2 text-xs text-sage sm:grid-cols-4">
+          <div className="rounded-xl bg-forest/50 px-3 py-2">
+            <strong className="text-cream">1. Start Draw:</strong> 8 Elves, 3
+            off-limits edges
+          </div>
+          <div className="rounded-xl bg-forest/50 px-3 py-2">
+            <strong className="text-cream">2. Audit:</strong> Verify as an Elf +
+            Tamper a Tag
+          </div>
+          <div className="rounded-xl bg-forest/50 px-3 py-2">
+            <strong className="text-cream">3. Chaos Button:</strong> Fresh
+            Season dropout
+          </div>
+          <div className="rounded-xl bg-forest/50 px-3 py-2">
+            <strong className="text-cream">4. Reveal Day:</strong> Replay &amp;
+            match hash
+          </div>
+        </div>
+      </section>
+
       {state && (
         <div className="mt-8 space-y-6">
-          <div className="card-ink flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="font-mono text-xs text-frost">
-              Season <strong className="text-brass">{state.epoch}</strong> ·{" "}
-              <strong className="text-parchment">{state.bots.length}</strong>{" "}
-              bot Elves · shuffled in{" "}
-              <strong className="text-pine">{state.attempts}</strong> attempt(s)
+          <div className="cream-paper flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-champagne p-5 text-pine-deep shadow-xl">
+            <div className="font-mono text-xs">
+              Season <strong className="text-xmas-red">{state.epoch}</strong> ·{" "}
+              <strong>{state.bots.length}</strong> bot Elves ·{" "}
+              <strong>{state.forbiddenEdges.length}</strong> off-limits edges ·
+              shuffled in{" "}
+              <strong className="text-forest">{state.attempts}</strong>{" "}
+              attempt(s)
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                onClick={runVerifyAsElf}
+                className="flex items-center gap-1.5 rounded-full border border-forest/35 bg-forest/10 px-4 py-1.5 font-mono text-xs font-semibold text-forest hover:bg-forest hover:text-cream"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" /> Verify as Elf
+              </button>
+              <button
+                type="button"
                 onClick={toggleTamper}
-                className="flex items-center gap-1.5 rounded-full border border-crimson/40 bg-crimson/10 px-4 py-1.5 font-mono text-xs text-crimson hover:bg-crimson/20"
+                className="flex items-center gap-1.5 rounded-full border border-xmas-red/45 bg-xmas-red/10 px-4 py-1.5 font-mono text-xs font-semibold text-xmas-red hover:bg-xmas-red hover:text-cream"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {state.tampered ? "Fix Tampered Tag" : "Tamper a Tag"}
@@ -272,33 +354,43 @@ export default function DemoPage() {
               <button
                 type="button"
                 onClick={triggerChaos}
-                className="flex items-center gap-1.5 rounded-full border border-brass/40 bg-brass/10 px-4 py-1.5 font-mono text-xs text-brass hover:bg-brass/20"
+                className="flex items-center gap-1.5 rounded-full border border-pine-deep/25 bg-pine-deep px-4 py-1.5 font-mono text-xs font-semibold text-champagne hover:brightness-110"
               >
-                <Flame className="h-3.5 w-3.5" /> Chaos Button (Fresh Season)
+                <Flame className="h-3.5 w-3.5 text-xmas-red" /> Chaos Button
+                (Fresh Season)
               </button>
               <button
                 type="button"
                 onClick={runRevealDay}
-                className="flex items-center gap-1.5 rounded-full bg-pine px-4 py-1.5 font-mono text-xs font-medium text-night"
+                className="wax-shadow flex items-center gap-1.5 rounded-full bg-xmas-red px-4 py-1.5 font-mono text-xs font-semibold text-cream hover:bg-burgundy"
               >
-                <Sparkles className="h-3.5 w-3.5" /> Reveal Day Replay
+                <Sparkles className="h-3.5 w-3.5 text-champagne" /> Reveal Day
+                Replay
               </button>
             </div>
           </div>
+
+          {state.elfVerifyMsg && (
+            <div className="rounded-2xl border border-champagne/45 bg-pine-deep/90 px-4 py-3 font-mono text-xs text-champagne">
+              {state.elfVerifyMsg}
+            </div>
+          )}
 
           <section className="grid gap-4 md:grid-cols-2">
             {state.ticks.map((tick) => (
               <div
                 key={tick.id}
-                className={`card-ink flex items-start gap-4 p-5 ${
-                  tick.passed ? "border-pine/40" : "border-crimson/50 bg-crimson/5"
+                className={`flex items-start gap-4 rounded-2xl border p-5 shadow-lg ${
+                  tick.passed
+                    ? "border-champagne/40 bg-pine-deep/85"
+                    : "border-xmas-red/70 bg-burgundy/45"
                 }`}
               >
                 <span
                   className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                     tick.passed
-                      ? "bg-pine/20 text-pine"
-                      : "bg-crimson/20 text-crimson"
+                      ? "bg-forest text-champagne"
+                      : "bg-xmas-red text-cream"
                   }`}
                 >
                   {tick.passed ? (
@@ -308,12 +400,12 @@ export default function DemoPage() {
                   )}
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-parchment">
+                  <p className="text-sm font-semibold text-cream">
                     {tick.label}
                   </p>
                   <p
                     className={`mt-1 font-mono text-xs ${
-                      tick.passed ? "text-frost" : "text-crimson"
+                      tick.passed ? "text-sage" : "text-cream"
                     }`}
                   >
                     {tick.detail}
@@ -324,14 +416,16 @@ export default function DemoPage() {
           </section>
 
           {state.revealed && (
-            <section className="card-ink border-brass/40 p-6">
+            <section className="cream-paper rounded-3xl border-2 border-champagne p-6 text-pine-deep shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-parchment">
+                <h2 className="font-serif-editorial text-2xl font-semibold text-pine-deep">
                   Reveal Day Replay Audit
                 </h2>
                 <span
-                  className={`font-mono text-xs uppercase tracking-widest ${
-                    state.revealValid ? "text-pine" : "text-crimson"
+                  className={`rounded-full px-3 py-1 font-mono text-xs font-semibold uppercase tracking-widest ${
+                    state.revealValid
+                      ? "bg-forest text-champagne"
+                      : "bg-xmas-red text-cream"
                   }`}
                 >
                   {state.revealValid
@@ -343,11 +437,11 @@ export default function DemoPage() {
                 {state.pairings.map((p) => (
                   <div
                     key={p.giver}
-                    className="rounded-lg border border-parchment/10 bg-night/80 px-4 py-3 font-mono text-xs"
+                    className="rounded-xl border border-champagne/50 bg-pine-deep px-4 py-3 font-mono text-xs text-cream"
                   >
-                    <span className="text-brass">{p.giver}</span>{" "}
-                    <span className="text-frost">→</span>{" "}
-                    <span className="text-parchment">{p.receiver}</span>
+                    <span className="text-champagne">{p.giver}</span>{" "}
+                    <span className="text-sage">→</span>{" "}
+                    <span className="text-cream">{p.receiver}</span>
                   </div>
                 ))}
               </div>

@@ -79,6 +79,41 @@ export function openEnvelope(
   return JSON.parse(bytesToUtf8(opened)) as EnvelopePayload;
 }
 
+export function sealText(
+  plaintext: string,
+  recipientBoxPublicKeyHex: string
+): SealedEnvelope {
+  const eph = nacl.box.keyPair();
+  const nonce = nacl.randomBytes(nacl.box.nonceLength);
+  const message = utf8ToBytes(plaintext);
+  const recipientPk = hexToBytes(recipientBoxPublicKeyHex);
+
+  const boxed = nacl.box(message, nonce, recipientPk, eph.secretKey);
+  eph.secretKey.fill(0);
+
+  return {
+    ephemeralPublicKey: bytesToHex(eph.publicKey),
+    nonce: bytesToHex(nonce),
+    ciphertext: bytesToHex(boxed),
+  };
+}
+
+export function openText(
+  sealed: SealedEnvelope,
+  recipientBoxSecretKeyHex: string
+): string {
+  const ephPk = hexToBytes(sealed.ephemeralPublicKey);
+  const nonce = hexToBytes(sealed.nonce);
+  const ciphertext = hexToBytes(sealed.ciphertext);
+  const secretKey = hexToBytes(recipientBoxSecretKeyHex);
+
+  const opened = nacl.box.open(ciphertext, nonce, ephPk, secretKey);
+  if (!opened) {
+    throw new Error("DECRYPTION_FAILED: Invalid key or tampered message");
+  }
+  return bytesToUtf8(opened);
+}
+
 export function signMessage(message: string, signSecretKeyHex: string): string {
   const sig = nacl.sign.detached(
     utf8ToBytes(message),

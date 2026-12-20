@@ -8,6 +8,7 @@ node_modules/
 out/
 apps/web/.next/
 apps/web/out/
+next-env.d.ts
 
 # Build outputs
 dist/

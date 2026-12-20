@@ -46,9 +46,9 @@ export function ProgressRail() {
         aria-hidden="true"
         className="pointer-events-none fixed left-4 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex"
       >
-        <div className="relative h-48 w-px bg-parchment/15">
+        <div className="relative h-48 w-px bg-cream/20">
           <div
-            className="w-px bg-brass transition-all duration-150"
+            className="w-px bg-champagne transition-all duration-150"
             style={{ height: `${progress * 100}%` }}
           />
           {SCENES.map((scene, i) => {
@@ -56,10 +56,10 @@ export function ProgressRail() {
             return (
               <span
                 key={scene.id}
-                className={`absolute left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border transition-colors ${
+                className={`absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border transition-colors ${
                   filled
-                    ? "border-brass bg-brass"
-                    : "border-parchment/25 bg-night"
+                    ? "border-champagne bg-champagne"
+                    : "border-cream/35 bg-pine-deep"
                 }`}
                 style={{ top: `${(i / (SCENES.length - 1)) * 100}%` }}
               />
@@ -70,7 +70,7 @@ export function ProgressRail() {
 
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-6 right-6 z-40 hidden rounded-full border border-parchment/15 bg-ink/85 px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-brass backdrop-blur md:block"
+        className="pointer-events-none fixed bottom-6 right-6 z-40 hidden rounded-full border border-champagne/35 bg-pine-deep/90 px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-champagne shadow-lg backdrop-blur md:block"
       >
         {SCENES[activeIndex]?.label}
       </div>

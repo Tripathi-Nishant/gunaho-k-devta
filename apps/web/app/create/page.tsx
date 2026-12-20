@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Copy, ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  Copy,
+  ShieldCheck,
+  Sparkles,
+  Stamp,
+} from "lucide-react";
+import { soundEngine } from "@/lib/sound";
 
 function generateRoomKeyHex(): string {
   const bytes = new Uint8Array(32);
@@ -12,8 +21,10 @@ function generateRoomKeyHex(): string {
     .join("");
 }
 
+const BUDGET_PRESETS = ["$20", "$25", "$50", "$75"];
+
 export default function CreatePage() {
-  const [name, setName] = useState("North Pole Design Team");
+  const [name, setName] = useState("Pinehaven Holiday Exchange");
   const [giftBudget, setGiftBudget] = useState("$25");
   const [giftDate, setGiftDate] = useState("2026-12-25");
   const [loading, setLoading] = useState(false);
@@ -24,6 +35,7 @@ export default function CreatePage() {
     inviteUrl: string;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedCommit, setCopiedCommit] = useState(false);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,6 +53,7 @@ export default function CreatePage() {
         setError(data.error || "Could not open Workshop");
         return;
       }
+      soundEngine.play("stamp");
       const roomKey = generateRoomKeyHex();
       const inviteUrl = `${window.location.origin}/w/${data.code}#k=${roomKey}`;
       setCreated({
@@ -58,32 +71,59 @@ export default function CreatePage() {
   const copyLink = async () => {
     if (!created) return;
     await navigator.clipboard.writeText(created.inviteUrl);
+    soundEngine.play("click");
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const copyCommit = async () => {
+    if (!created) return;
+    await navigator.clipboard.writeText(created.saltCommitment);
+    soundEngine.play("click");
+    setCopiedCommit(true);
+    setTimeout(() => setCopiedCommit(false), 1800);
+  };
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 py-20">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 pt-28 pb-20">
       <Link
         href="/"
-        className="mb-8 font-mono text-xs uppercase tracking-[0.22em] text-frost hover:text-brass"
+        className="mb-6 font-mono text-xs uppercase tracking-[0.22em] text-champagne hover:text-cream"
       >
         ← Operation North Pole
       </Link>
 
-      <p className="font-mono text-xs uppercase tracking-[0.25em] text-brass">
-        Telegram Dispatch
+      <p className="font-mono text-xs uppercase tracking-[0.25em] text-champagne">
+        Telegram Dispatch · Head Elf Desk
       </p>
-      <h1 className="mt-3 font-display text-4xl text-parchment md:text-5xl">
-        Open a <span className="italic text-brass">Workshop</span>
+      <h1 className="mt-2 font-serif-editorial text-4xl font-semibold text-cream md:text-5xl">
+        Open a{" "}
+        <span className="font-script text-5xl font-normal text-champagne md:text-6xl">
+          Workshop
+        </span>
       </h1>
+      <p className="mt-3 text-sm text-sage">
+        Set your exchange budget and gift date. Your invite link carries a
+        client-only room key in <code className="font-mono text-champagne">#k=</code> so
+        the server never sees who drew whom.
+      </p>
 
       {!created ? (
-        <form onSubmit={onSubmit} className="card-ink mt-8 space-y-6 p-8">
+        <form
+          onSubmit={onSubmit}
+          className="cream-paper mt-8 space-y-6 rounded-3xl border-2 border-champagne p-7 text-pine-deep shadow-2xl sm:p-8"
+        >
+          <div className="flex items-center justify-between border-b border-champagne/45 pb-4">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-burgundy">
+              NORTH POLE TELEGRAPH · FORM 01
+            </span>
+            <Stamp className="h-5 w-5 text-xmas-red" />
+          </div>
+
           <div>
             <label
               htmlFor="ws-name"
-              className="block font-mono text-xs uppercase tracking-widest text-frost"
+              className="block font-mono text-xs font-semibold uppercase tracking-widest text-pine-deep"
             >
               Workshop Name
             </label>
@@ -95,7 +135,7 @@ export default function CreatePage() {
               maxLength={60}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-parchment/15 bg-night px-4 py-3 text-parchment outline-none focus:border-brass"
+              className="mt-2 w-full rounded-xl border border-pine-deep/20 bg-white/80 px-4 py-3 text-sm font-medium text-pine-deep outline-none focus:border-xmas-red"
             />
           </div>
 
@@ -103,7 +143,7 @@ export default function CreatePage() {
             <div>
               <label
                 htmlFor="ws-budget"
-                className="block font-mono text-xs uppercase tracking-widest text-frost"
+                className="block font-mono text-xs font-semibold uppercase tracking-widest text-pine-deep"
               >
                 Gift Budget
               </label>
@@ -113,29 +153,63 @@ export default function CreatePage() {
                 required
                 value={giftBudget}
                 onChange={(e) => setGiftBudget(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-parchment/15 bg-night px-4 py-3 text-parchment outline-none focus:border-brass"
+                className="mt-2 w-full rounded-xl border border-pine-deep/20 bg-white/80 px-4 py-3 text-sm font-medium text-pine-deep outline-none focus:border-xmas-red"
               />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {BUDGET_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setGiftBudget(preset)}
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition ${
+                      giftBudget === preset
+                        ? "bg-forest text-cream"
+                        : "border border-pine-deep/20 text-pine-deep/75 hover:border-forest"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
             </div>
+
             <div>
               <label
                 htmlFor="ws-date"
-                className="block font-mono text-xs uppercase tracking-widest text-frost"
+                className="block font-mono text-xs font-semibold uppercase tracking-widest text-pine-deep"
               >
-                Gift Date
+                Gift Exchange Date
               </label>
-              <input
-                id="ws-date"
-                type="date"
-                required
-                value={giftDate}
-                onChange={(e) => setGiftDate(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-parchment/15 bg-night px-4 py-3 text-parchment outline-none focus:border-brass"
-              />
+              <div className="relative mt-2">
+                <input
+                  id="ws-date"
+                  type="date"
+                  required
+                  value={giftDate}
+                  onChange={(e) => setGiftDate(e.target.value)}
+                  className="w-full rounded-xl border border-pine-deep/20 bg-white/80 px-4 py-3 text-sm font-medium text-pine-deep outline-none focus:border-xmas-red"
+                />
+              </div>
+              <p className="mt-2 flex items-center gap-1 text-[11px] text-pine-deep/70">
+                <Calendar className="h-3 w-3 text-forest" /> Reveal Day opens
+                after gifts are exchanged.
+              </p>
             </div>
           </div>
 
+          <div className="rounded-2xl border border-champagne/60 bg-forest/8 p-4 text-xs text-pine-deep/85">
+            <p className="flex items-center gap-1.5 font-semibold text-forest">
+              <ShieldCheck className="h-4 w-4" /> Protocol Rules Included
+            </p>
+            <p className="mt-1 leading-relaxed">
+              Off-limits pairs can be configured in the Lobby before doors lock.
+              Private wishlists, Santa Hotline, and leak-free Fresh Season /
+              Rescue Auction dropout handling are enabled automatically.
+            </p>
+          </div>
+
           {error && (
-            <p className="rounded-lg border border-crimson/40 bg-crimson/10 px-4 py-2.5 text-sm text-crimson">
+            <p className="rounded-xl border border-xmas-red/40 bg-xmas-red/10 px-4 py-2.5 text-sm font-medium text-xmas-red">
               {error}
             </p>
           )}
@@ -143,51 +217,62 @@ export default function CreatePage() {
           <button
             type="submit"
             disabled={loading}
-            className="wax-shadow w-full rounded-full bg-crimson py-3.5 text-sm font-medium text-parchment transition hover:bg-crimson-hover disabled:opacity-50"
+            className="wax-shadow w-full rounded-full bg-xmas-red py-3.5 text-sm font-semibold text-cream transition hover:bg-burgundy disabled:opacity-50"
           >
-            {loading ? "Stamping ticket..." : "Create Workshop & Stamp Ticket"}
+            {loading
+              ? "Stamping Workshop ticket..."
+              : "Create Workshop & Stamp Ticket"}
           </button>
         </form>
       ) : (
-        <div className="card-ink mt-8 space-y-6 border-brass/35 p-8">
-          <div className="flex items-center justify-between border-b border-parchment/10 pb-4">
-            <span className="font-mono text-xs uppercase tracking-widest text-pine">
-              Workshop Ticket Issued
+        <div className="cream-paper mt-8 space-y-6 rounded-3xl border-2 border-champagne p-8 text-pine-deep shadow-2xl">
+          <div className="flex items-center justify-between border-b border-champagne/45 pb-4">
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-widest text-forest">
+              <Sparkles className="h-4 w-4 text-xmas-red" /> Workshop Ticket
+              Issued
             </span>
-            <span className="font-mono text-xl font-bold text-brass">
+            <span className="rounded-full bg-pine-deep px-3.5 py-1 font-mono text-base font-bold text-champagne">
               {created.code}
             </span>
           </div>
 
           <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-frost">
-              Salt Commitment (published before draw)
-            </p>
-            <p className="break-all rounded bg-night px-3 py-2 font-mono text-xs text-parchment/80">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-burgundy">
+                Salt Commitment (published before draw)
+              </p>
+              <button
+                type="button"
+                onClick={copyCommit}
+                className="font-mono text-[11px] text-forest underline"
+              >
+                {copiedCommit ? "Copied" : "Copy hash"}
+              </button>
+            </div>
+            <p className="break-all rounded-xl border border-pine-deep/15 bg-white/70 px-3.5 py-2.5 font-mono text-xs text-pine-deep">
               {created.saltCommitment}
             </p>
           </div>
 
           <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-frost">
-              Invite Link (room key stays in #k= fragment — server never sees
-              it)
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-burgundy">
+              Invite Link (room key stays in #k= fragment — server never sees it)
             </p>
             <div className="flex gap-2">
               <input
                 readOnly
                 value={created.inviteUrl}
                 aria-label="Workshop invite URL"
-                className="w-full rounded-lg border border-parchment/15 bg-night px-3 py-2 font-mono text-xs text-brass"
+                className="w-full rounded-xl border border-pine-deep/20 bg-white/80 px-3 py-2.5 font-mono text-xs text-pine-deep"
               />
               <button
                 type="button"
                 onClick={copyLink}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-parchment/20 bg-night px-4 py-2 text-xs text-parchment hover:border-brass"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-semibold text-cream hover:bg-pine-deep"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-pine" /> Copied
+                    <Check className="h-3.5 w-3.5 text-champagne" /> Copied
                   </>
                 ) : (
                   <>
@@ -200,7 +285,7 @@ export default function CreatePage() {
 
           <a
             href={created.inviteUrl}
-            className="wax-shadow flex w-full items-center justify-center gap-2 rounded-full bg-crimson py-3.5 text-sm font-medium text-parchment transition hover:bg-crimson-hover"
+            className="wax-shadow flex w-full items-center justify-center gap-2 rounded-full bg-xmas-red py-3.5 text-sm font-semibold text-cream transition hover:bg-burgundy"
           >
             Enter Workshop Lobby <ArrowRight className="h-4 w-4" />
           </a>

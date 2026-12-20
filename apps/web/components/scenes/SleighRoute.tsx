@@ -37,7 +37,7 @@ export function SleighRoute() {
   return (
     <svg
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-10 hidden h-full w-full opacity-35 lg:block"
+      className="pointer-events-none fixed inset-0 z-10 hidden h-full w-full opacity-40 lg:block"
       viewBox="0 0 1200 900"
       preserveAspectRatio="none"
     >
@@ -45,7 +45,7 @@ export function SleighRoute() {
         ref={pathRef}
         d="M 1080 -20 C 980 180, 140 220, 180 420 C 220 620, 1020 560, 960 760 C 920 880, 620 860, 600 940"
         fill="none"
-        stroke="#D9A441"
+        stroke="#D5AE68"
         strokeWidth="1.5"
       />
       <g ref={envRef} transform="translate(1080, 0)">
@@ -55,17 +55,17 @@ export function SleighRoute() {
           width="22"
           height="14"
           rx="2"
-          fill="#F3E9D2"
-          stroke="#D9A441"
+          fill="#F6F0DE"
+          stroke="#D5AE68"
           strokeWidth="1"
         />
         <path
           d="M -11 -7 L 0 1 L 11 -7"
           fill="none"
-          stroke="#C8283B"
+          stroke="#A9232D"
           strokeWidth="1.2"
         />
-        <circle cx="0" cy="1" r="2.6" fill="#C8283B" />
+        <circle cx="0" cy="1" r="2.6" fill="#A9232D" />
       </g>
     </svg>
   );

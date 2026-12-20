@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { resolveAuctionWinner, transitionWorkshop } from "@santa/core";
+import {
+  randomHex,
+  resolveAuctionWinner,
+  sealEnvelope,
+  transitionWorkshop,
+} from "@santa/core";
 import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
 
 export async function POST(
@@ -42,6 +47,24 @@ export async function POST(
       (e) => e.id === workshop.pendingDropoutElfId
     );
     if (dropped) dropped.status = "DROPPED";
+  }
+
+  // Seal a rescue envelope for the orphan to the winning Elf's X25519 public key
+  const season = workshop.seasons.find((s) => s.number === workshop.currentEpoch);
+  const orphan =
+    workshop.elves.find((e) => e.id === workshop.auction?.orphanElfId) ??
+    workshop.elves.find((e) => e.status === "ACTIVE" && e.id !== winner.elfId);
+
+  if (season && winnerElf && orphan) {
+    season.envelopes[winnerElf.id] = sealEnvelope(
+      {
+        recipientId: orphan.id,
+        recipientName: orphan.displayName,
+        epoch: workshop.currentEpoch,
+        nonce: randomHex(16),
+      },
+      winnerElf.boxPk
+    );
   }
 
   workshop.auction.status = "REASSIGNED";

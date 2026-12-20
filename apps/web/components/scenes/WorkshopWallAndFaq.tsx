@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     q: "What happens if I lose my Elf Key?",
-    a: "Your secret key lives only in your browser's IndexedDB. Export your Key Card (JSON + QR) when you join so you can recover on another device—without it, your envelope cannot be decrypted.",
+    a: "Your secret key lives only in your browser. Export your Key Card (JSON) when you join so you can import and recover on another device—without it, your sealed envelope cannot be decrypted.",
   },
   {
     q: "Why does the invite link have #k=... in it?",
@@ -27,7 +27,7 @@ const FAQS = [
   },
   {
     q: "Is the time-lock real cryptography?",
-    a: "No—we label it honestly everywhere: the 30-second Fresh Season and Reveal Day locks are simulated with a server timestamp. Production would use a Pietrzak VDF.",
+    a: "No—we label it honestly everywhere: the 30-second Fresh Season lock is simulated with a server timestamp. Production would use a Pietrzak VDF.",
   },
 ];
 
@@ -37,33 +37,36 @@ export function WorkshopWallAndFaq() {
   return (
     <div className="mx-auto max-w-6xl space-y-24 px-6 py-16">
       <section>
-        <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
+        <p className="font-mono text-xs uppercase tracking-[0.26em] text-champagne">
           Wall of Workshops
         </p>
-        <h2 className="mt-3 font-display text-3xl text-parchment md:text-5xl">
-          Anonymous draws. <span className="italic text-pine">Verified</span>{" "}
+        <h2 className="mt-3 font-serif-editorial text-3xl font-semibold text-cream md:text-5xl">
+          Anonymous draws. <span className="italic text-champagne">Verified</span>{" "}
           publicly.
         </h2>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {WORKSHOPS.map((w) => (
-            <div key={w.code} className="card-ink p-6">
+            <div
+              key={w.code}
+              className="rounded-2xl border border-champagne/30 bg-pine-deep/85 p-6 shadow-xl transition hover:-translate-y-1 hover:border-champagne/60"
+            >
               <div className="flex items-center justify-between font-mono text-xs">
-                <span className="text-brass">{w.code}</span>
-                <span className="text-frost">Season {w.season}</span>
+                <span className="text-champagne">{w.code}</span>
+                <span className="text-sage">Season {w.season}</span>
               </div>
-              <p className="mt-4 font-display text-2xl text-parchment">
+              <p className="mt-4 font-serif-editorial text-2xl font-semibold text-cream">
                 {w.elves} Elves
               </p>
               <div className="mt-4 flex items-center gap-1.5">
                 {Array.from({ length: w.ticks }).map((_, i) => (
                   <span
                     key={i}
-                    className="flex h-5 w-5 items-center justify-center rounded-full bg-pine/20 text-pine"
+                    className="flex h-5 w-5 items-center justify-center rounded-full bg-forest text-champagne"
                   >
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 ))}
-                <span className="ml-2 font-mono text-[11px] text-pine">
+                <span className="ml-2 font-mono text-[11px] text-sage">
                   4/4 ticks
                 </span>
               </div>
@@ -73,32 +76,38 @@ export function WorkshopWallAndFaq() {
       </section>
 
       <section className="mx-auto max-w-3xl">
-        <p className="font-mono text-xs uppercase tracking-[0.26em] text-brass">
+        <p className="font-mono text-xs uppercase tracking-[0.26em] text-champagne">
           FAQ
         </p>
-        <h2 className="mt-3 font-display text-3xl text-parchment md:text-4xl">
-          Questions from the <span className="italic text-brass">Workshop</span>
+        <h2 className="mt-3 font-serif-editorial text-3xl font-semibold text-cream md:text-4xl">
+          Questions from the{" "}
+          <span className="font-script text-5xl font-normal text-champagne">
+            Workshop
+          </span>
         </h2>
         <div className="mt-8 space-y-3">
           {FAQS.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
-              <div key={item.q} className="card-ink overflow-hidden">
+              <div
+                key={item.q}
+                className="overflow-hidden rounded-2xl border border-champagne/30 bg-pine-deep/85"
+              >
                 <button
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between px-6 py-4 text-left text-sm font-medium text-parchment transition hover:text-brass focus-visible:outline-2 focus-visible:outline-brass"
+                  className="flex w-full items-center justify-between px-6 py-4 text-left text-sm font-medium text-cream transition hover:text-champagne focus-visible:outline-2 focus-visible:outline-champagne"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-brass transition-transform ${
+                    className={`h-4 w-4 shrink-0 text-champagne transition-transform ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <p className="border-t border-parchment/10 px-6 py-4 text-sm leading-relaxed text-frost">
+                  <p className="border-t border-champagne/20 px-6 py-4 text-sm leading-relaxed text-sage">
                     {item.a}
                   </p>
                 )}

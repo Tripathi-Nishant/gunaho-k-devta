@@ -5,8 +5,9 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { verifyTagSetAsElf } from "@santa/core";
 import { loadElfIdentity, readRoomKeyFromHash } from "@/lib/keystore";
+import { soundEngine } from "@/lib/sound";
 import { NiceListMeter } from "@/components/game/NiceListMeter";
-import { Check, X, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ShieldCheck, Sparkles, X } from "lucide-react";
 
 interface LedgerResponse {
   code: string;
@@ -32,6 +33,7 @@ interface LedgerResponse {
   events: Array<{
     seq: number;
     type: string;
+    payloadJson: string;
     hash: string;
     prevHash: string;
     createdAt: string;
@@ -53,7 +55,8 @@ export default function WorkshopLedgerPage() {
   const [revealAudit, setRevealAudit] = useState<RevealAuditResponse | null>(
     null
   );
-  const [elfVerifyResult, setElfVerifyResult] = useState<string | null>(null);
+  const [elfVerifyLog, setElfVerifyLog] = useState<string[] | null>(null);
+  const [expandedSeq, setExpandedSeq] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -81,32 +84,34 @@ export default function WorkshopLedgerPage() {
     const identity = loadElfIdentity(code);
     const roomKey = readRoomKeyFromHash() || identity?.roomKeyHex || "";
     if (!roomKey) {
-      setElfVerifyResult(
-        "Missing room key (#k=...) in URL or local Key Card."
-      );
+      setElfVerifyLog([
+        "Missing room key (#k=...) in URL or local Key Card. Open via your invite link.",
+      ]);
       return;
     }
     const wsRes = await fetch(`/api/workshops/${code}`);
     if (!wsRes.ok) return;
     const ws = (await wsRes.json()) as {
-      elves: Array<{ id: string; status: string }>;
+      elves: Array<{ id: string; displayName: string; status: string }>;
     };
-    const activeIds = ws.elves
-      .filter((e) => e.status === "ACTIVE")
-      .map((e) => e.id);
+    const active = ws.elves.filter((e) => e.status === "ACTIVE");
+    const activeIds = active.map((e) => e.id);
     const res = verifyTagSetAsElf(roomKey, activeIds, ledger.tags);
-    setElfVerifyResult(
+    soundEngine.play("chime");
+    setElfVerifyLog([
+      `1. Loaded room key #k=${roomKey.slice(0, 10)}... locally (never sent to server).`,
+      `2. Recomputed HMAC-SHA256(k, elfId) for ${activeIds.length} active Elves.`,
       res.valid
-        ? `Verified locally: all ${activeIds.length} blinded HMAC(k, elfId) tags match the active Elves exactly.`
-        : `Mismatch detected: ${res.missingCount} missing, ${res.extraCount} extra tag(s).`
-    );
+        ? `3. Exact match! All ${activeIds.length} published blinded tags correspond 1-to-1 to active participants.`
+        : `3. Mismatch detected: ${res.missingCount} missing, ${res.extraCount} extra tag(s).`,
+    ]);
   };
 
   if (error) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center px-6 text-center">
-        <p className="text-crimson">{error}</p>
-        <Link href="/" className="mt-6 font-mono text-xs text-brass underline">
+      <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center px-6 pt-24 text-center">
+        <p className="text-xmas-red">{error}</p>
+        <Link href="/" className="mt-6 font-mono text-xs text-champagne underline">
           Back to Home
         </Link>
       </main>
@@ -115,23 +120,23 @@ export default function WorkshopLedgerPage() {
 
   if (!ledger) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl items-center justify-center px-6 text-frost">
+      <main className="mx-auto flex min-h-screen max-w-2xl items-center justify-center px-6 pt-24 text-sage">
         Reading sealed ledger for {code}...
       </main>
     );
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-16">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-parchment/10 pb-6">
+    <main className="mx-auto min-h-screen max-w-5xl px-6 pt-28 pb-20">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-champagne/25 pb-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-pine">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-champagne">
             The Ledger · Public Audit · Season {ledger.epoch}
           </p>
-          <h1 className="mt-2 font-display text-4xl text-parchment">
+          <h1 className="mt-2 font-serif-editorial text-4xl font-semibold text-cream">
             {ledger.name}
           </h1>
-          <p className="mt-1 font-mono text-xs text-frost">
+          <p className="mt-1 font-mono text-xs text-sage">
             {ledger.audit.confirmedCount} of {ledger.audit.expectedCount} Elves
             confirmed · Zero pairings exposed before Reveal Day
           </p>
@@ -140,22 +145,24 @@ export default function WorkshopLedgerPage() {
           <button
             type="button"
             onClick={() => void runVerifyAsElf()}
-            className="flex items-center gap-1.5 rounded-full border border-pine/40 bg-pine/10 px-4 py-2 font-mono text-xs text-pine hover:bg-pine/20"
+            className="flex items-center gap-1.5 rounded-full border border-champagne/60 bg-forest px-4 py-2 font-mono text-xs font-semibold text-champagne hover:bg-champagne hover:text-pine-deep"
           >
             <ShieldCheck className="h-3.5 w-3.5" /> Verify as an Elf
           </button>
           <Link
             href={`/w/${code}`}
-            className="rounded-full border border-parchment/20 px-4 py-2 font-mono text-xs text-parchment hover:border-brass"
+            className="rounded-full border border-cream/25 px-4 py-2 font-mono text-xs text-cream hover:border-champagne"
           >
             ← Back to Lobby
           </Link>
         </div>
       </div>
 
-      {elfVerifyResult && (
-        <div className="mt-6 rounded-xl border border-pine/40 bg-pine/10 px-4 py-3 font-mono text-xs text-pine">
-          {elfVerifyResult}
+      {elfVerifyLog && (
+        <div className="mt-6 space-y-1 rounded-2xl border border-champagne/50 bg-pine-deep/90 p-4 font-mono text-xs text-champagne">
+          {elfVerifyLog.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </div>
       )}
 
@@ -171,15 +178,17 @@ export default function WorkshopLedgerPage() {
         {ledger.audit.ticks.map((tick) => (
           <div
             key={tick.id}
-            className={`card-ink flex items-start gap-4 p-5 ${
-              tick.passed ? "border-pine/40" : "border-crimson/35"
+            className={`flex items-start gap-4 rounded-2xl border p-5 shadow-lg ${
+              tick.passed
+                ? "border-champagne/40 bg-pine-deep/85"
+                : "border-xmas-red/60 bg-burgundy/40"
             }`}
           >
             <span
               className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                 tick.passed
-                  ? "bg-pine/20 text-pine"
-                  : "bg-crimson/20 text-crimson"
+                  ? "bg-forest text-champagne"
+                  : "bg-xmas-red text-cream"
               }`}
             >
               {tick.passed ? (
@@ -189,22 +198,25 @@ export default function WorkshopLedgerPage() {
               )}
             </span>
             <div>
-              <p className="text-sm font-medium text-parchment">{tick.label}</p>
-              <p className="mt-1 font-mono text-xs text-frost">{tick.detail}</p>
+              <p className="text-sm font-semibold text-cream">{tick.label}</p>
+              <p className="mt-1 font-mono text-xs text-sage">{tick.detail}</p>
             </div>
           </div>
         ))}
       </section>
 
       {revealAudit && (
-        <section className="card-ink mt-8 border-brass/40 p-6">
+        <section className="cream-paper mt-8 rounded-3xl border-2 border-champagne p-6 text-pine-deep shadow-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-display text-2xl text-parchment">
-              <Sparkles className="h-5 w-5 text-brass" /> Reveal Day Replay Audit
+            <h2 className="flex items-center gap-2 font-serif-editorial text-2xl font-semibold text-pine-deep">
+              <Sparkles className="h-5 w-5 text-xmas-red" /> Reveal Day Replay
+              Audit
             </h2>
             <span
-              className={`font-mono text-xs uppercase tracking-widest ${
-                revealAudit.valid ? "text-pine" : "text-crimson"
+              className={`rounded-full px-3 py-1 font-mono text-xs font-semibold uppercase tracking-widest ${
+                revealAudit.valid
+                  ? "bg-forest text-champagne"
+                  : "bg-xmas-red text-cream"
               }`}
             >
               {revealAudit.valid
@@ -216,11 +228,11 @@ export default function WorkshopLedgerPage() {
             {revealAudit.pairings.map((p) => (
               <div
                 key={p.giver}
-                className="rounded-lg border border-parchment/10 bg-night/80 px-4 py-3 font-mono text-xs"
+                className="rounded-xl border border-champagne/50 bg-pine-deep px-4 py-3 font-mono text-xs text-cream"
               >
-                <span className="text-brass">{p.giver}</span>{" "}
-                <span className="text-frost">→</span>{" "}
-                <span className="text-parchment">{p.receiver}</span>
+                <span className="text-champagne">{p.giver}</span>{" "}
+                <span className="text-sage">→</span>{" "}
+                <span className="text-cream">{p.receiver}</span>
               </div>
             ))}
           </div>
@@ -228,55 +240,74 @@ export default function WorkshopLedgerPage() {
       )}
 
       {/* Commitments */}
-      <section className="card-ink mt-8 p-6 font-mono text-xs">
-        <div className="mb-4 flex items-center gap-2 text-brass">
+      <section className="mt-8 rounded-3xl border border-champagne/30 bg-pine-deep/85 p-6 font-mono text-xs">
+        <div className="mb-4 flex items-center gap-2 text-champagne">
           <ShieldCheck className="h-4 w-4" /> Sealed Commitments
         </div>
-        <div className="space-y-2.5 text-frost">
-          <div className="flex flex-wrap justify-between gap-2 rounded bg-night px-3 py-2">
+        <div className="space-y-2.5 text-sage">
+          <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-forest/55 px-3.5 py-2.5">
             <span>salt_commitment</span>
-            <span className="break-all text-parchment">
-              {ledger.saltCommitment}
-            </span>
+            <span className="break-all text-cream">{ledger.saltCommitment}</span>
           </div>
           {ledger.participantsCommitment && (
-            <div className="flex flex-wrap justify-between gap-2 rounded bg-night px-3 py-2">
+            <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-forest/55 px-3.5 py-2.5">
               <span>participants_commitment</span>
-              <span className="break-all text-parchment">
+              <span className="break-all text-cream">
                 {ledger.participantsCommitment}
               </span>
             </div>
           )}
           {ledger.permutationCommitment && (
-            <div className="flex flex-wrap justify-between gap-2 rounded bg-night px-3 py-2">
+            <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-champagne/40 bg-forest px-3.5 py-2.5 text-champagne">
               <span>permutation_commitment</span>
-              <span className="break-all text-pine">
-                {ledger.permutationCommitment}
-              </span>
+              <span className="break-all">{ledger.permutationCommitment}</span>
             </div>
           )}
         </div>
       </section>
 
-      {/* Hash-chained Event Timeline */}
-      <section className="card-ink mt-8 p-6">
-        <h2 className="font-display text-2xl text-parchment">
+      {/* Expandable Hash-chained Event Timeline */}
+      <section className="mt-8 rounded-3xl border border-champagne/30 bg-pine-deep/85 p-6">
+        <h2 className="font-serif-editorial text-2xl font-semibold text-cream">
           Append-only Event Chain
         </h2>
         <div className="mt-4 space-y-2.5 font-mono text-xs">
-          {ledger.events.map((evt) => (
-            <div
-              key={evt.seq}
-              className="flex flex-wrap items-center justify-between gap-2 rounded border border-parchment/10 bg-night/70 px-4 py-2.5"
-            >
-              <span className="text-brass">
-                #{evt.seq} · {evt.type}
-              </span>
-              <span className="truncate text-frost/80">
-                hash: {evt.hash.slice(0, 18)}...
-              </span>
-            </div>
-          ))}
+          {ledger.events.map((evt) => {
+            const isExpanded = expandedSeq === evt.seq;
+            return (
+              <div
+                key={evt.seq}
+                className="overflow-hidden rounded-xl border border-champagne/20 bg-forest/45"
+              >
+                <button
+                  type="button"
+                  onClick={() => setExpandedSeq(isExpanded ? null : evt.seq)}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-forest/70"
+                >
+                  <span className="font-semibold text-champagne">
+                    #{evt.seq} · {evt.type}
+                  </span>
+                  <span className="flex items-center gap-2 text-sage">
+                    hash: {evt.hash.slice(0, 18)}...
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        isExpanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </span>
+                </button>
+                {isExpanded && (
+                  <div className="space-y-1 border-t border-champagne/15 bg-pine-deep/75 px-4 py-3 text-[11px] text-sage">
+                    <p className="break-all">prev: {evt.prevHash}</p>
+                    <p className="break-all text-cream">hash: {evt.hash}</p>
+                    <p className="break-all text-champagne/90">
+                      payload: {evt.payloadJson}
+                    </p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
     </main>

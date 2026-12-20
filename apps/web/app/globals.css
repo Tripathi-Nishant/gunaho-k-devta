@@ -1,6 +1,17 @@
 @import "tailwindcss";
 
 :root {
+  /* Winter Wonderland palette */
+  --forest: #124b3a;
+  --pine-deep: #1d3028;
+  --xmas-red: #a9232d;
+  --burgundy: #781e28;
+  --cream: #f6f0de;
+  --champagne: #d5ae68;
+  --snow: #ffffff;
+  --sage: #a6b9a3;
+
+  /* Existing Secret Santa Workshop tokens (preserved for sub-routes) */
   --night: #0b0d12;
   --ink: #12151c;
   --border-subtle: rgba(243, 233, 210, 0.08);
@@ -14,6 +25,15 @@
 }
 
 @theme inline {
+  --color-forest: var(--forest);
+  --color-pine-deep: var(--pine-deep);
+  --color-xmas-red: var(--xmas-red);
+  --color-burgundy: var(--burgundy);
+  --color-cream: var(--cream);
+  --color-champagne: var(--champagne);
+  --color-snow: var(--snow);
+  --color-sage: var(--sage);
+
   --color-night: var(--night);
   --color-ink: var(--ink);
   --color-parchment: var(--parchment);
@@ -22,25 +42,42 @@
   --color-pine: var(--pine);
   --color-brass: var(--brass);
   --color-frost: var(--frost);
+
+  --font-serif-editorial: var(--font-playfair), Georgia, serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+  --font-script: var(--font-great-vibes), cursive;
+
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
-  background-color: var(--night);
-  color: var(--parchment);
+  background-color: var(--forest);
+  color: var(--cream);
   overflow-x: hidden;
 }
 
 body {
-  background-image: radial-gradient(
-    ellipse 80% 60% at 50% 0%,
-    rgba(217, 164, 65, 0.07),
-    transparent 60%
-  );
   min-height: 100vh;
+  background-color: var(--pine-deep);
+  background-image: radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      rgba(18, 75, 58, 0.92),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 85% 30%,
+      rgba(213, 174, 104, 0.08),
+      transparent 45%
+    ),
+    linear-gradient(180deg, #1d3028 0%, #124b3a 45%, #1d3028 100%);
+  background-attachment: fixed;
 }
 
 .film-grain {
@@ -48,13 +85,31 @@ body {
   position: fixed;
   inset: 0;
   z-index: 50;
-  opacity: 0.04;
+  opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+.cream-paper {
+  background-color: var(--cream);
+  background-image: radial-gradient(
+      rgba(213, 174, 104, 0.14) 1px,
+      transparent 0
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(246, 240, 222, 0.92) 100%
+    );
+  background-size: 24px 24px, 100% 100%;
+}
+
 .wax-shadow {
-  box-shadow: 0 10px 30px -10px rgba(200, 40, 59, 0.55),
+  box-shadow: 0 10px 30px -10px rgba(169, 35, 45, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.gold-glow {
+  box-shadow: 0 10px 32px -10px rgba(213, 174, 104, 0.45);
 }
 
 .card-ink {
@@ -63,7 +118,45 @@ body {
   border-radius: var(--radius-card);
 }
 
+@keyframes bulbPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    filter: drop-shadow(0 0 4px rgba(213, 174, 104, 0.45));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 11px rgba(246, 240, 222, 0.9));
+  }
+}
+
+.bulb-glow-a {
+  animation: bulbPulse 3.2s ease-in-out infinite;
+}
+
+.bulb-glow-b {
+  animation: bulbPulse 3.8s ease-in-out 1.4s infinite;
+}
+
+@keyframes starFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+
+.star-float {
+  animation: starFloat 5.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   *,
   *::before,
   *::after {

@@ -15,10 +15,12 @@ import {
   IllegalTransitionError,
   isValidPermutation,
   openEnvelope,
+  openText,
   randomHex,
   replayRevealDayAudit,
   resolveAuctionWinner,
   sealEnvelope,
+  sealText,
   shuffleAssignments,
   signConfirmation,
   startFreshSeason,
@@ -186,6 +188,7 @@ describe("sealed boxes, tags, ledger ticks & Reveal Day replay", () => {
 describe("state machine & Rescue Auction", () => {
   it("allows legal transitions and rejects illegal ones", () => {
     expect(transitionWorkshop("LOBBY", "DOORS_LOCKED")).toBe("DOORS_LOCKED");
+    expect(transitionWorkshop("CONFIRMING", "DROPOUT_PENDING")).toBe("DROPOUT_PENDING");
     expect(transitionWorkshop("SEALED", "DROPOUT_PENDING")).toBe("DROPOUT_PENDING");
     expect(() => transitionWorkshop("LOBBY", "SEALED")).toThrow(
       IllegalTransitionError
@@ -194,6 +197,14 @@ describe("state machine & Rescue Auction", () => {
     const fresh = startFreshSeason(1);
     expect(fresh.deadEpoch).toBe(1);
     expect(fresh.next.epoch).toBe(2);
+  });
+
+  it("encrypts and decrypts Hotline messages with ephemeral X25519 keys", () => {
+    const recipient = generateBoxKeypair();
+    const sealed = sealText("What size sweater do you wear?", recipient.publicKey);
+    expect(openText(sealed, recipient.secretKey)).toBe(
+      "What size sweater do you wear?"
+    );
   });
 
   it("resolves sealed-bid Rescue Auction with tie-break", () => {
