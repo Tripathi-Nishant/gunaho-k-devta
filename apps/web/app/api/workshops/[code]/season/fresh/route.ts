@@ -1,21 +1,72 @@
 import { NextResponse } from "next/server";
 import {
+  checkFeasibility,
   commitParticipants,
   commitSalt,
   randomHex,
   startFreshSeason,
   transitionWorkshop,
 } from "@santa/core";
-import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
+import { verifyElfAuth } from "@/lib/auth";
+import {
+  getWorkshopByCode,
+  recordEvent,
+  saveWorkshop,
+  toPublicWorkshop,
+} from "@/lib/store";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
+  }
+
+  const rawBody = await request.text();
+  const auth = verifyElfAuth(request, workshop, rawBody, {
+    requireHeadElf: true,
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  if (
+    workshop.dropoutCancelUntil &&
+    Date.now() < new Date(workshop.dropoutCancelUntil).getTime()
+  ) {
+    return NextResponse.json(
+      {
+        error: "CANCEL_WINDOW_ACTIVE",
+        cancelUntil: workshop.dropoutCancelUntil,
+      },
+      { status: 423 }
+    );
+  }
+
+  const remainingElves = workshop.elves.filter(
+    (e) => e.status === "ACTIVE" && e.id !== workshop.pendingDropoutElfId
+  );
+  if (remainingElves.length < 2) {
+    return NextResponse.json(
+      { error: "NOT_ENOUGH_ELVES_FOR_FRESH_SEASON" },
+      { status: 400 }
+    );
+  }
+  const feasibility = checkFeasibility(
+    remainingElves.map((e) => e.id),
+    workshop.forbiddenEdges
+  );
+  if (!feasibility.feasible) {
+    return NextResponse.json(
+      {
+        error: "IMPOSSIBLE_DRAW_AFTER_DROPOUT",
+        unmatchedElves: feasibility.unmatchedElves,
+      },
+      { status: 422 }
+    );
   }
 
   try {
@@ -27,7 +78,6 @@ export async function POST(
     );
   }
 
-  // Mark dropped elf and move old season to deadSeasons (unreachable from live endpoints)
   if (workshop.pendingDropoutElfId) {
     const dropped = workshop.elves.find(
       (e) => e.id === workshop.pendingDropoutElfId
@@ -51,15 +101,13 @@ export async function POST(
   workshop.pendingDropoutElfId = null;
   workshop.dropoutCancelUntil = null;
 
-  // Fresh server salt & reset entropy reveals for remaining active Elves
   workshop.salt = randomHex(32);
   workshop.saltCommitment = commitSalt(workshop.salt);
-  const activeElves = workshop.elves.filter((e) => e.status === "ACTIVE");
-  for (const elf of activeElves) {
+  for (const elf of remainingElves) {
     elf.entropyReveal = null;
   }
   workshop.participantsCommitment = commitParticipants(
-    activeElves.map((e) => `${e.boxPk}:${e.signPk}`)
+    remainingElves.map((e) => `${e.boxPk}:${e.signPk}`)
   );
 
   workshop.status = transitionWorkshop(workshop.status, "SEEDING");
@@ -71,6 +119,7 @@ export async function POST(
     revealUnlockAt: next.revealUnlockAt,
     note: "Simulated time-lock. Production uses a Pietrzak VDF.",
   });
+  await saveWorkshop(workshop);
 
   return NextResponse.json({
     deadEpoch,

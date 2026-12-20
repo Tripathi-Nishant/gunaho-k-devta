@@ -1,5 +1,7 @@
 "use client";
 
+import { hashString, randomHex, signMessage } from "@santa/core";
+
 export interface ElfIdentity {
   workshopCode: string;
   elfId: string;
@@ -56,40 +58,44 @@ export function downloadKeyCard(identity: ElfIdentity): void {
   URL.revokeObjectURL(url);
 }
 
-export function parseKeyCardJson(
-  raw: string,
+export function importKeyCard(
+  jsonText: string,
   expectedWorkshopCode?: string
 ): ElfIdentity {
-  const parsed = JSON.parse(raw) as Partial<ElfIdentity>;
+  const parsed = JSON.parse(jsonText) as Partial<ElfIdentity>;
   if (
-    !parsed ||
-    typeof parsed.workshopCode !== "string" ||
-    typeof parsed.elfId !== "string" ||
-    typeof parsed.boxSecretKey !== "string" ||
-    typeof parsed.signSecretKey !== "string"
+    !parsed.workshopCode ||
+    !parsed.elfId ||
+    !parsed.displayName ||
+    !parsed.boxPublicKey ||
+    !parsed.boxSecretKey ||
+    !parsed.signPublicKey ||
+    !parsed.signSecretKey
   ) {
-    throw new Error("INVALID_KEY_CARD: Missing required Elf Key fields.");
+    throw new Error("Invalid Key Card JSON: missing required Elf keys.");
   }
   if (
     expectedWorkshopCode &&
     parsed.workshopCode.toUpperCase() !== expectedWorkshopCode.toUpperCase()
   ) {
     throw new Error(
-      `KEY_CARD_MISMATCH: This Key Card belongs to Workshop ${parsed.workshopCode}.`
+      `Key Card belongs to Workshop ${parsed.workshopCode}, not ${expectedWorkshopCode}.`
     );
   }
-  return {
+  const normalized: ElfIdentity = {
     workshopCode: parsed.workshopCode.toUpperCase(),
     elfId: parsed.elfId,
-    displayName: parsed.displayName ?? "Recovered Elf",
-    boxPublicKey: parsed.boxPublicKey ?? "",
+    displayName: parsed.displayName,
+    boxPublicKey: parsed.boxPublicKey,
     boxSecretKey: parsed.boxSecretKey,
-    signPublicKey: parsed.signPublicKey ?? "",
+    signPublicKey: parsed.signPublicKey,
     signSecretKey: parsed.signSecretKey,
     entropyHex: parsed.entropyHex ?? "",
     entropyCommit: parsed.entropyCommit ?? "",
     roomKeyHex: parsed.roomKeyHex ?? "",
   };
+  saveElfIdentity(normalized);
+  return normalized;
 }
 
 export function readRoomKeyFromHash(): string {
@@ -99,10 +105,27 @@ export function readRoomKeyFromHash(): string {
   return params.get("k") ?? "";
 }
 
-export function computeElfRank(xp: number): string {
-  if (xp >= 900) return "Santa's Right Hand";
-  if (xp >= 500) return "Head Elf";
-  if (xp >= 250) return "Gift Wrangler";
-  if (xp >= 100) return "Toy Maker";
-  return "Apprentice Elf";
+export async function signedFetch(
+  url: string,
+  identity: ElfIdentity,
+  init: RequestInit = {}
+): Promise<Response> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const bodyStr = typeof init.body === "string" ? init.body : "";
+  const parsedUrl = new URL(url, window.location.origin);
+  const timestamp = String(Date.now());
+  const nonce = randomHex(12);
+  const payload = `${method}|${parsedUrl.pathname}|${hashString(bodyStr)}|${timestamp}|${nonce}`;
+  const signature = signMessage(payload, identity.signSecretKey);
+
+  return fetch(url, {
+    ...init,
+    headers: {
+      ...(init.headers ?? {}),
+      "x-elf-id": identity.elfId,
+      "x-auth-timestamp": timestamp,
+      "x-auth-nonce": nonce,
+      "x-auth-signature": signature,
+    },
+  });
 }

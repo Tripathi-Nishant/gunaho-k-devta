@@ -25,6 +25,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const workshop = createWorkshop(parsed.data);
+  const workshop = await createWorkshop(parsed.data);
   return NextResponse.json(toPublicWorkshop(workshop), { status: 201 });
 }

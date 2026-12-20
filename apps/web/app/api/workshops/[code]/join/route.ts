@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
+import {
+  getWorkshopByCode,
+  recordEvent,
+  saveWorkshop,
+  toPublicWorkshop,
+} from "@/lib/store";
 import { joinWorkshopSchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
@@ -13,7 +18,7 @@ export async function POST(
   }
 
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }
@@ -69,6 +74,7 @@ export async function POST(
     displayName: parsed.data.displayName,
     entropyCommit: parsed.data.entropyCommit,
   });
+  await saveWorkshop(workshop);
 
   return NextResponse.json(
     { elfId, workshop: toPublicWorkshop(workshop) },

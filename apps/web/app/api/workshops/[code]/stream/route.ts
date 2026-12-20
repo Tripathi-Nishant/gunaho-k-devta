@@ -7,7 +7,7 @@ export async function GET(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return new Response(JSON.stringify({ error: "WORKSHOP_NOT_FOUND" }), {
       status: 404,
@@ -20,8 +20,8 @@ export async function GET(
 
   const stream = new ReadableStream({
     start(controller) {
-      const send = () => {
-        const current = getWorkshopByCode(code);
+      const send = async () => {
+        const current = await getWorkshopByCode(code);
         if (!current) return;
         const payload = JSON.stringify(toPublicWorkshop(current));
         if (payload !== lastSnapshot) {
@@ -30,18 +30,16 @@ export async function GET(
         }
       };
 
-      send();
+      void send();
       const interval = setInterval(() => {
         if (request.signal.aborted) {
           clearInterval(interval);
           controller.close();
           return;
         }
-        try {
-          send();
-        } catch {
+        void send().catch(() => {
           clearInterval(interval);
-        }
+        });
       }, 1500);
 
       request.signal.addEventListener("abort", () => {

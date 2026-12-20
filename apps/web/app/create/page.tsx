@@ -2,16 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Calendar,
-  Check,
-  Copy,
-  ShieldCheck,
-  Sparkles,
-  Stamp,
-} from "lucide-react";
-import { soundEngine } from "@/lib/sound";
+import { Check, Copy, ArrowRight } from "lucide-react";
+import { burstFestiveConfetti, playSleighChime } from "@/lib/festiveFx";
 
 function generateRoomKeyHex(): string {
   const bytes = new Uint8Array(32);
@@ -56,6 +48,8 @@ export default function CreatePage() {
       soundEngine.play("stamp");
       const roomKey = generateRoomKeyHex();
       const inviteUrl = `${window.location.origin}/w/${data.code}#k=${roomKey}`;
+      burstFestiveConfetti();
+      playSleighChime();
       setCreated({
         code: data.code,
         saltCommitment: data.saltCommitment,

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { verifyBidReveal } from "@santa/core";
-import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
+import { verifyElfAuth } from "@/lib/auth";
+import {
+  getWorkshopByCode,
+  recordEvent,
+  saveWorkshop,
+  toPublicWorkshop,
+} from "@/lib/store";
 import { auctionRevealSchema } from "@/lib/validation";
 
 export async function POST(
@@ -8,14 +14,15 @@ export async function POST(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop || !workshop.auction || workshop.status !== "AUCTION_OPEN") {
     return NextResponse.json({ error: "AUCTION_NOT_OPEN" }, { status: 409 });
   }
 
+  const rawBody = await request.text();
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
@@ -26,6 +33,13 @@ export async function POST(
       { error: "VALIDATION_ERROR", details: parsed.error.flatten() },
       { status: 400 }
     );
+  }
+
+  const auth = verifyElfAuth(request, workshop, rawBody, {
+    allowElfIds: [parsed.data.elfId],
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const bid = workshop.auction.bids[parsed.data.elfId];
@@ -58,6 +72,7 @@ export async function POST(
     elfId: bid.elfId,
     amount: parsed.data.amount,
   });
+  await saveWorkshop(workshop);
 
   return NextResponse.json(toPublicWorkshop(workshop));
 }

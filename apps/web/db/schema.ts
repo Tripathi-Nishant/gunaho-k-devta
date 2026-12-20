@@ -15,6 +15,8 @@ export const workshops = sqliteTable("workshops", {
   constraintsCommitment: text("constraints_commitment"),
   revealAt: text("reveal_at"),
   headElfId: text("head_elf_id"),
+  pendingDropoutElfId: text("pending_dropout_elf_id"),
+  dropoutCancelUntil: text("dropout_cancel_until"),
   createdAt: text("created_at").notNull(),
 });
 
@@ -63,6 +65,7 @@ export const seasons = sqliteTable("seasons", {
     .references(() => workshops.id, { onDelete: "cascade" }),
   number: integer("number").notNull(),
   status: text("status").notNull().default("LIVE"), // LIVE | DEAD | SEALED | REVEALED
+  seedHex: text("seed_hex"),
   seedCommitment: text("seed_commitment"),
   permutationCommitment: text("permutation_commitment"),
   attempts: integer("attempts"),
@@ -169,6 +172,7 @@ export const wishlists = sqliteTable("wishlists", {
     .primaryKey()
     .references(() => elves.id, { onDelete: "cascade" }),
   itemsJson: text("items_json").notNull().default("[]"),
+  shippingJson: text("shipping_json").notNull().default("{}"),
   updatedAt: text("updated_at").notNull(),
 });
 

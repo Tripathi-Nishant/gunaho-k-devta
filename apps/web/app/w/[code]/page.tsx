@@ -13,15 +13,19 @@ import {
 import {
   computeElfRank,
   downloadKeyCard,
+  importKeyCard,
   loadElfIdentity,
   parseKeyCardJson,
   readRoomKeyFromHash,
   saveElfIdentity,
+  signedFetch,
   type ElfIdentity,
 } from "@/lib/keystore";
 import { soundEngine } from "@/lib/sound";
 import { SleighRun } from "@/components/game/SleighRun";
 import { SnowGlobeShake } from "@/components/game/SnowGlobeShake";
+import { BadgeShowcase } from "@/components/game/BadgeShowcase";
+import { burstFestiveConfetti, playSleighChime } from "@/lib/festiveFx";
 import {
   Ban,
   BookOpen,
@@ -37,9 +41,15 @@ import {
   Mail,
   Plus,
   Shuffle,
-  Sparkles,
-  Trash2,
+  Download,
   Upload,
+  Sparkles,
+  BookOpen,
+  Mail,
+  Flame,
+  Ban,
+  Gavel,
+  Calendar,
 } from "lucide-react";
 
 interface PublicWorkshop {
@@ -49,23 +59,12 @@ interface PublicWorkshop {
   giftBudget: string;
   giftDate: string;
   currentEpoch: number;
-  saltCommitment: string;
   headElfId: string | null;
-  pendingDropoutElfId: string | null;
   dropoutCancelUntil: string | null;
+  saltCommitment: string;
   forbiddenEdges: Array<{ from: string; to: string }>;
-  currentSeason: {
-    number: number;
-    status: string;
-    permutationCommitment: string | null;
-    attempts: number | null;
-    revealUnlockAt: string | null;
-    envelopeCount: number;
-    confirmationCount: number;
-  } | null;
   auction: {
     id: string;
-    seasonNumber: number;
     status: string;
     winnerElfId: string | null;
     bidCount: number;
@@ -76,7 +75,7 @@ interface PublicWorkshop {
     displayName: string;
     avatar: string;
     entropyRevealed: boolean;
-    status: "ACTIVE" | "ABSENT" | "DROPPED";
+    status: string;
     xp: number;
     heroPoints: number;
     rank: string;
@@ -112,6 +111,8 @@ export default function WorkshopLobbyPage() {
     entropyHex: string;
     commitHex: string;
   } | null>(null);
+  const [bidAmount, setBidAmount] = useState(25);
+  const [bidNonce, setBidNonce] = useState<string | null>(null);
 
   // Off-limits constraint picker
   const [excludeFrom, setExcludeFrom] = useState("");
@@ -165,20 +166,8 @@ export default function WorkshopLobbyPage() {
     return () => es.close();
   }, [code, fetchWorkshop]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!identity || !code) return;
-    fetch(`/api/workshops/${code}/wishlist?elfId=${identity.elfId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.items) setWishlist(data.items);
-      })
-      .catch(() => {});
-  }, [code, identity]);
+  const hashSuffix = roomKey ? `#k=${roomKey}` : "";
+  const isHeadElf = Boolean(identity && workshop?.headElfId === identity.elfId);
 
   const joinWorkshop = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,31 +228,58 @@ export default function WorkshopLobbyPage() {
     if (!file) return;
     try {
       const text = await file.text();
-      const recovered = parseKeyCardJson(text, code);
-      if (!recovered.roomKeyHex && roomKey) {
-        recovered.roomKeyHex = roomKey;
-      }
-      saveElfIdentity(recovered);
-      setIdentity(recovered);
-      if (recovered.roomKeyHex) setRoomKey(recovered.roomKeyHex);
-      soundEngine.play("chime");
-      setStatusMsg(`Key Card imported for ${recovered.displayName}.`);
+      const imported = importKeyCard(text, code);
+      setIdentity(imported);
+      if (imported.roomKeyHex && !roomKey) setRoomKey(imported.roomKeyHex);
+      setStatusMsg(`Key Card imported for ${imported.displayName}.`);
     } catch (err) {
       setStatusMsg(
-        err instanceof Error ? err.message : "Could not read Key Card JSON."
+        err instanceof Error ? err.message : "Could not import Key Card."
       );
     }
   };
 
-  const toggleConstraint = async (
-    fromElfId: string,
-    toElfId: string,
-    action: "add" | "remove"
-  ) => {
+  const toggleForbiddenPair = async (fromId: string, toId: string) => {
+    if (!identity || !workshop || !isHeadElf) return;
+    const exists = workshop.forbiddenEdges.some(
+      (e) => e.from === fromId && e.to === toId
+    );
+    const nextEdges = exists
+      ? workshop.forbiddenEdges.filter(
+          (e) => !(e.from === fromId && e.to === toId)
+        )
+      : [...workshop.forbiddenEdges, { from: fromId, to: toId }];
+
+    const res = await signedFetch(
+      `/api/workshops/${code}/constraints`,
+      identity,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ edges: nextEdges }),
+      }
+    );
+    const data = await res.json();
+    if (res.ok) {
+      setWorkshop(data.workshop);
+      if (!data.feasibility.feasible) {
+        setStatusMsg(
+          "Warning: current forbidden pairs make the draw impossible. Remove a constraint before locking."
+        );
+      } else {
+        setStatusMsg("Forbidden pairs updated.");
+      }
+    } else {
+      setStatusMsg(data.error || "Could not update constraints.");
+    }
+  };
+
+  const lockDoors = async () => {
+    if (!identity) return;
     setBusy(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`/api/workshops/${code}/constraints`, {
+      const res = await signedFetch(`/api/workshops/${code}/lock`, identity, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fromElfId, toElfId, action, mutual: true }),
@@ -378,17 +394,21 @@ export default function WorkshopLobbyPage() {
   };
 
   const runDealer = async () => {
+    if (!identity) return;
     setBusy(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`/api/workshops/${code}/deal`, { method: "POST" });
+      const res = await signedFetch(`/api/workshops/${code}/deal`, identity, {
+        method: "POST",
+      });
       const data = await res.json();
       if (!res.ok) {
         setStatusMsg(data.error || "Dealer shuffle failed");
         return;
       }
       setWorkshop(data.workshop);
-      soundEngine.play("reveal");
+      burstFestiveConfetti();
+      playSleighChime();
       setStatusMsg(
         `Dealer shuffled in ${data.attempts} attempt(s). All envelopes sealed with X25519!`
       );
@@ -402,7 +422,7 @@ export default function WorkshopLobbyPage() {
     setBusy(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`/api/workshops/${code}/dropout`, {
+      const res = await signedFetch(`/api/workshops/${code}/dropout`, identity, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ elfId: identity.elfId }),
@@ -423,11 +443,14 @@ export default function WorkshopLobbyPage() {
   };
 
   const cancelDropout = async () => {
+    if (!identity) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/workshops/${code}/dropout/cancel`, {
-        method: "POST",
-      });
+      const res = await signedFetch(
+        `/api/workshops/${code}/dropout/cancel`,
+        identity,
+        { method: "POST" }
+      );
       if (res.ok) {
         setWorkshop(await res.json());
         soundEngine.play("chime");
@@ -439,11 +462,14 @@ export default function WorkshopLobbyPage() {
   };
 
   const startFreshSeason = async () => {
+    if (!identity) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/workshops/${code}/season/fresh`, {
-        method: "POST",
-      });
+      const res = await signedFetch(
+        `/api/workshops/${code}/season/fresh`,
+        identity,
+        { method: "POST" }
+      );
       const data = await res.json();
       if (res.ok) {
         setWorkshop(data.workshop);
@@ -452,35 +478,35 @@ export default function WorkshopLobbyPage() {
           `DEAD SEASON ${data.deadEpoch}. Season ${data.newEpoch} started (Simulated 30s time-lock).`
         );
       } else {
-        setStatusMsg(data.error || "Could not start Fresh Season");
+        setStatusMsg(data.error || "Cancel window still active.");
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const placeSealedBid = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const placeSealedBid = async () => {
     if (!identity) return;
-    const amount = Number.parseInt(bidAmount, 10);
-    if (!Number.isFinite(amount) || amount < 0) return;
     setBusy(true);
     try {
       const nonce = randomHex(12);
-      const bidCommit = commitBid(amount, nonce);
-      const res = await fetch(`/api/workshops/${code}/auction/bid`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ elfId: identity.elfId, bidCommit }),
-      });
-      const data = await res.json();
+      const bidCommit = commitBid(bidAmount, nonce);
+      const res = await signedFetch(
+        `/api/workshops/${code}/auction/bid`,
+        identity,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ elfId: identity.elfId, bidCommit }),
+        }
+      );
       if (res.ok) {
-        setSavedBid({ amount, nonce });
-        setWorkshop(data);
-        soundEngine.play("stamp");
-        setStatusMsg(`Sealed bid committed (${amount} Hero Points). Reveal it to settle.`);
+        setBidNonce(nonce);
+        setWorkshop(await res.json());
+        setStatusMsg(`Sealed bid committed (${bidAmount} Hero Points).`);
       } else {
-        setStatusMsg(data.error || "Could not submit bid");
+        const err = await res.json();
+        setStatusMsg(err.error || "Bid failed.");
       }
     } finally {
       setBusy(false);
@@ -488,46 +514,48 @@ export default function WorkshopLobbyPage() {
   };
 
   const revealSealedBid = async () => {
-    if (!identity || !savedBid) return;
+    if (!identity || !bidNonce) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/workshops/${code}/auction/reveal`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          elfId: identity.elfId,
-          amount: savedBid.amount,
-          nonce: savedBid.nonce,
-        }),
-      });
-      const data = await res.json();
+      const res = await signedFetch(
+        `/api/workshops/${code}/auction/reveal`,
+        identity,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            elfId: identity.elfId,
+            amount: bidAmount,
+            nonce: bidNonce,
+          }),
+        }
+      );
       if (res.ok) {
-        setWorkshop(data);
-        soundEngine.play("chime");
-        setStatusMsg("Bid revealed on the Auction Ledger.");
-      } else {
-        setStatusMsg(data.error || "Could not reveal bid");
+        setWorkshop(await res.json());
+        setStatusMsg(`Bid revealed: ${bidAmount} Hero Points.`);
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const settleAuction = async () => {
+  const closeRescueAuction = async () => {
+    if (!identity) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/workshops/${code}/auction/close`, {
-        method: "POST",
-      });
+      const res = await signedFetch(
+        `/api/workshops/${code}/auction/close`,
+        identity,
+        { method: "POST" }
+      );
       const data = await res.json();
       if (res.ok) {
         setWorkshop(data.workshop);
-        soundEngine.play("reveal");
         setStatusMsg(
-          `Rescue Auction settled! Winner re-sealed for the orphan (+150 XP).`
+          `Rescue Auction settled! Winner receives the reassigned envelope (+150 XP) and must confirm on My Envelope.`
         );
       } else {
-        setStatusMsg(data.error || "Could not settle auction");
+        setStatusMsg(data.error || "Could not close auction.");
       }
     } finally {
       setBusy(false);
@@ -535,17 +563,24 @@ export default function WorkshopLobbyPage() {
   };
 
   const triggerRevealDay = async () => {
+    if (!identity) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/workshops/${code}/reveal-day`, {
-        method: "POST",
-      });
+      const res = await signedFetch(
+        `/api/workshops/${code}/reveal-day`,
+        identity,
+        { method: "POST" }
+      );
       if (res.ok) {
         setWorkshop(await res.json());
-        soundEngine.play("reveal");
+        burstFestiveConfetti();
+        playSleighChime();
         setStatusMsg(
           "Reveal Day is open! Check The Ledger for the full replay audit."
         );
+      } else {
+        const err = await res.json();
+        setStatusMsg(err.error || "Only the Head Elf can trigger Reveal Day.");
       }
     } finally {
       setBusy(false);
@@ -554,16 +589,15 @@ export default function WorkshopLobbyPage() {
 
   const downloadIcs = () => {
     if (!workshop) return;
-    const dt = workshop.giftDate.replace(/-/g, "");
+    const d = workshop.giftDate.replace(/-/g, "");
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Secret Santa Sorted//Operation North Pole//EN",
       "BEGIN:VEVENT",
-      `UID:${workshop.code}@secretsantasorted`,
-      `DTSTART;VALUE=DATE:${dt}`,
-      `SUMMARY:${workshop.name} — Gift Exchange (${workshop.giftBudget})`,
-      `DESCRIPTION:Workshop ${workshop.code} Gift Day!`,
+      `SUMMARY:${workshop.name} — Secret Santa Gift Day`,
+      `DTSTART;VALUE=DATE:${d}`,
+      `DTEND;VALUE=DATE:${d}`,
+      `DESCRIPTION:Workshop ${workshop.code} · Budget ${workshop.giftBudget}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
@@ -571,7 +605,7 @@ export default function WorkshopLobbyPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${workshop.code}-gift-day.ics`;
+    a.download = `gift-day-${workshop.code}.ics`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -585,51 +619,6 @@ export default function WorkshopLobbyPage() {
   }
 
   const activeElves = workshop.elves.filter((e) => e.status === "ACTIVE");
-  const meElf = identity
-    ? workshop.elves.find((e) => e.id === identity.elfId) ?? null
-    : null;
-  const nameById = new Map(workshop.elves.map((e) => [e.id, e.displayName]));
-
-  // Deduplicate mutual forbidden pairs for clean display
-  const uniqueForbiddenPairs: Array<{ a: string; b: string }> = [];
-  const seenPairs = new Set<string>();
-  for (const edge of workshop.forbiddenEdges) {
-    const key = [edge.from, edge.to].sort().join("|");
-    if (!seenPairs.has(key)) {
-      seenPairs.add(key);
-      uniqueForbiddenPairs.push({ a: edge.from, b: edge.to });
-    }
-  }
-
-  const giftDaysLeft = Math.max(
-    0,
-    Math.ceil(
-      (new Date(`${workshop.giftDate}T23:59:59`).getTime() - nowMs) /
-        86_400_000
-    )
-  );
-  const cancelSecsLeft = workshop.dropoutCancelUntil
-    ? Math.max(
-        0,
-        Math.ceil(
-          (new Date(workshop.dropoutCancelUntil).getTime() - nowMs) / 1000
-        )
-      )
-    : 0;
-  const timelockSecsLeft = workshop.currentSeason?.revealUnlockAt
-    ? Math.max(
-        0,
-        Math.ceil(
-          (new Date(workshop.currentSeason.revealUnlockAt).getTime() - nowMs) /
-            1000
-        )
-      )
-    : 0;
-
-  // Quests progress
-  const confirmedCount = workshop.currentSeason?.confirmationCount ?? 0;
-  const allConfirmed =
-    activeElves.length >= 2 && confirmedCount >= activeElves.length;
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-6 pt-28 pb-20">
@@ -655,24 +644,23 @@ export default function WorkshopLobbyPage() {
             </span>
           </p>
         </div>
-
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={downloadIcs}
-            className="flex items-center gap-1.5 rounded-full border border-champagne/35 bg-pine-deep/80 px-4 py-2 text-xs font-medium text-cream hover:border-champagne"
+            className="flex items-center gap-1.5 rounded-full border border-parchment/20 bg-ink px-4 py-2 text-xs text-frost hover:border-brass"
           >
-            <CalendarPlus className="h-3.5 w-3.5 text-champagne" /> .ics
+            <Calendar className="h-3.5 w-3.5 text-brass" /> .ics
           </button>
           <Link
-            href={`/w/${code}/me`}
-            className="wax-shadow flex items-center gap-2 rounded-full bg-xmas-red px-4 py-2 text-xs font-semibold text-cream hover:bg-burgundy"
+            href={`/w/${code}/me${hashSuffix}`}
+            className="flex items-center gap-2 rounded-full border border-parchment/20 bg-ink px-4 py-2 text-xs text-parchment hover:border-brass"
           >
             <Mail className="h-3.5 w-3.5 text-champagne" /> My Envelope
           </Link>
           <Link
-            href={`/w/${code}/ledger`}
-            className="flex items-center gap-2 rounded-full border border-champagne/45 bg-pine-deep/85 px-4 py-2 text-xs font-semibold text-champagne hover:bg-forest"
+            href={`/w/${code}/ledger${hashSuffix}`}
+            className="flex items-center gap-2 rounded-full border border-parchment/20 bg-ink px-4 py-2 text-xs text-parchment hover:border-pine"
           >
             <BookOpen className="h-3.5 w-3.5" /> The Ledger
           </Link>
@@ -688,78 +676,68 @@ export default function WorkshopLobbyPage() {
         </div>
       )}
 
-      {timelockSecsLeft > 0 && (
-        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-xmas-red/45 bg-burgundy/40 px-4 py-3 font-mono text-xs text-cream">
-          <Clock className="h-4 w-4 text-champagne" />
-          Simulated time-lock active: {timelockSecsLeft}s remaining (Production
-          uses a Pietrzak VDF).
-        </div>
-      )}
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        {/* LEFT COLUMN: Join / Identity / Wishlist */}
-        <div className="space-y-6 lg:col-span-5">
-          <section className="cream-paper rounded-3xl border-2 border-champagne p-6 text-pine-deep shadow-2xl sm:p-7">
-            {!identity ? (
+      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        {/* Left: Join or Identity */}
+        <section className="card-ink p-7">
+          {!identity ? (
+            <div className="space-y-6">
               <form onSubmit={joinWorkshop} className="space-y-5">
-                <div className="flex items-center gap-2 text-xmas-red">
+                <div className="flex items-center gap-2 text-brass">
                   <KeyRound className="h-5 w-5" />
-                  <h2 className="font-serif-editorial text-2xl font-semibold text-pine-deep">
-                    Forge Your Elf Key
+                  <h2 className="font-display text-2xl text-parchment">
+                    Forge your Elf Key
                   </h2>
                 </div>
-                <p className="text-xs leading-relaxed text-pine-deep/80">
-                  Your X25519 + Ed25519 secret keys stay in this browser. Losing
-                  your key means losing access to your envelope—export a Key
-                  Card after joining.
+                <p className="text-sm text-frost">
+                  Your X25519 + Ed25519 secret keys and Snow Globe entropy are
+                  generated locally in your browser and never sent to the
+                  server.
                 </p>
-
-                <div>
-                  <label
-                    htmlFor="elf-name"
-                    className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-pine-deep"
-                  >
-                    Display Name
-                  </label>
-                  <input
-                    id="elf-name"
-                    type="text"
-                    required
-                    placeholder="e.g. Clara (Seattle)"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-pine-deep/20 bg-white/80 px-4 py-2.5 text-sm text-pine-deep outline-none focus:border-xmas-red"
-                  />
-                </div>
-
-                <div>
-                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-pine-deep">
-                    Badge Style
-                  </span>
-                  <div className="mt-1.5 grid grid-cols-4 gap-2">
-                    {AVATARS.map((av) => (
-                      <button
-                        key={av.id}
-                        type="button"
-                        onClick={() => setAvatar(av.id)}
-                        className={`rounded-lg border py-1.5 font-mono text-[11px] font-semibold transition ${
-                          avatar === av.id
-                            ? "border-xmas-red bg-xmas-red text-cream"
-                            : "border-pine-deep/20 bg-white/60 text-pine-deep"
-                        }`}
-                      >
-                        {av.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
+                <input
+                  type="text"
+                  required
+                  placeholder="Your Elf name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-lg border border-parchment/15 bg-night px-4 py-3 text-parchment outline-none focus:border-brass"
+                />
                 <SnowGlobeShake
                   onEntropyReady={(entropyHex, commitHex) =>
                     setShakenEntropy({ entropyHex, commitHex })
                   }
                 />
+                <button
+                  type="submit"
+                  disabled={busy || workshop.status !== "LOBBY"}
+                  className="wax-shadow w-full rounded-full bg-crimson py-3 text-sm font-medium text-parchment transition hover:bg-crimson-hover disabled:opacity-50"
+                >
+                  {busy ? "Forging key & shaking globe..." : "Join Workshop"}
+                </button>
+              </form>
 
+              <div className="border-t border-parchment/10 pt-4">
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-parchment/20 px-4 py-2.5 font-mono text-xs text-frost hover:border-brass hover:text-brass">
+                  <Upload className="h-3.5 w-3.5" /> Import Key Card (.json)
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportKeyCard}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-2xl text-parchment">
+                  {identity.displayName}{" "}
+                  {isHeadElf && (
+                    <span className="ml-1 rounded border border-brass/40 px-2 py-0.5 font-mono text-[10px] uppercase text-brass">
+                      Head Elf
+                    </span>
+                  )}
+                </h2>
                 <button
                   type="submit"
                   disabled={busy || workshop.status !== "LOBBY"}
@@ -930,94 +908,125 @@ export default function WorkshopLobbyPage() {
               )}
             </section>
           )}
-        </div>
+        </section>
 
-        {/* RIGHT COLUMN: Round Table, Off-Limits Constraints, Controls */}
-        <div className="space-y-6 lg:col-span-7">
-          <section className="rounded-3xl border border-champagne/30 bg-pine-deep/85 p-6 shadow-2xl sm:p-7">
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif-editorial text-2xl font-semibold text-cream">
-                Round Table ({activeElves.length} Active)
-              </h2>
-              <span className="font-mono text-[11px] uppercase tracking-widest text-champagne">
-                {confirmedCount}/{activeElves.length} Confirmed
-              </span>
+        {/* Right: Participants & Head Elf Controls */}
+        <section className="card-ink p-7">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl text-parchment">
+              Round Table ({activeElves.length})
+            </h2>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-frost">
+              {workshop.status}
+            </span>
+          </div>
+
+          <ul className="mt-5 space-y-2.5">
+            {workshop.elves.length === 0 && (
+              <li className="text-sm text-frost/70">
+                No Elves seated yet. Forge your key to take the first chair.
+              </li>
+            )}
+            {workshop.elves.map((elf) => (
+              <li
+                key={elf.id}
+                className="flex items-center justify-between rounded-lg border border-parchment/10 bg-night/70 px-4 py-2.5 text-sm"
+              >
+                <span className="text-parchment">
+                  {elf.displayName}{" "}
+                  {elf.status === "DROPPED" && (
+                    <span className="font-mono text-[10px] text-crimson">
+                      (DROPPED)
+                    </span>
+                  )}
+                </span>
+                <span className="font-mono text-[11px] text-frost">
+                  {elf.xp} XP · {elf.heroPoints} HP ·{" "}
+                  {elf.entropyRevealed ? (
+                    <span className="text-pine">revealed</span>
+                  ) : (
+                    <span>committed</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {/* Pre-lock Forbidden Pairs Editor */}
+          {workshop.status === "LOBBY" && activeElves.length >= 2 && (
+            <div className="mt-6 border-t border-parchment/10 pt-5">
+              <p className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-brass">
+                <Ban className="h-3.5 w-3.5" /> Forbidden Pairs (Off-Limits)
+              </p>
+              <p className="mt-1 text-xs text-frost">
+                {isHeadElf
+                  ? "Click any pair to forbid A from gifting to B before locking doors."
+                  : "Head Elf configures off-limits pairs before locking doors."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {activeElves.flatMap((from) =>
+                  activeElves
+                    .filter((to) => to.id !== from.id)
+                    .map((to) => {
+                      const active = workshop.forbiddenEdges.some(
+                        (e) => e.from === from.id && e.to === to.id
+                      );
+                      return (
+                        <button
+                          key={`${from.id}-${to.id}`}
+                          type="button"
+                          disabled={!isHeadElf}
+                          onClick={() => void toggleForbiddenPair(from.id, to.id)}
+                          className={`rounded-full border px-3 py-1 font-mono text-[11px] transition ${
+                            active
+                              ? "border-crimson bg-crimson/20 text-crimson"
+                              : "border-parchment/15 bg-night text-frost hover:border-brass/40"
+                          }`}
+                        >
+                          {from.displayName} ↛ {to.displayName}
+                        </button>
+                      );
+                    })
+                )}
+              </div>
             </div>
+          )}
 
-            <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
-              {workshop.elves.length === 0 && (
-                <li className="text-sm text-sage sm:col-span-2">
-                  No Elves seated yet. Forge your key to take the first chair.
-                </li>
-              )}
-              {workshop.elves.map((elf) => (
-                <li
-                  key={elf.id}
-                  className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
-                    elf.status === "DROPPED"
-                      ? "border-xmas-red/40 bg-burgundy/25 opacity-60"
-                      : "border-champagne/20 bg-forest/55"
-                  }`}
-                >
-                  <div>
-                    <p className="font-medium text-cream">{elf.displayName}</p>
-                    <p className="font-mono text-[10px] text-sage">
-                      {computeElfRank(elf.xp)} · {elf.xp} XP
-                    </p>
-                  </div>
-                  <span className="font-mono text-[11px]">
-                    {elf.status === "DROPPED" ? (
-                      <span className="text-xmas-red">DROPPED</span>
-                    ) : elf.entropyRevealed ? (
-                      <span className="text-champagne">revealed</span>
-                    ) : (
-                      <span className="text-sage">committed</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            {/* Off-Limits Pairs Editor (LOBBY only, 2+ Elves) */}
-            {workshop.status === "LOBBY" && activeElves.length >= 2 && (
-              <div className="mt-6 rounded-2xl border border-champagne/25 bg-forest/45 p-4">
-                <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-champagne">
-                  <Ban className="h-3.5 w-3.5 text-xmas-red" /> Off-Limits
-                  Pairs (Optional)
-                </p>
-                <p className="mt-1 text-xs text-sage">
-                  Block partners or household members from drawing each other
-                  before locking doors.
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="First Elf in off-limits pair"
-                    value={excludeFrom}
-                    onChange={(e) => setExcludeFrom(e.target.value)}
-                    className="rounded-lg border border-champagne/30 bg-pine-deep px-3 py-1.5 text-xs text-cream"
+          <div className="mt-6 flex flex-wrap gap-3 border-t border-parchment/10 pt-5">
+            {workshop.status === "LOBBY" && isHeadElf && (
+              <button
+                type="button"
+                onClick={lockDoors}
+                disabled={busy || activeElves.length < 2}
+                className="flex items-center gap-2 rounded-full bg-brass px-5 py-2.5 text-xs font-semibold text-night disabled:opacity-40"
+              >
+                <Lock className="h-3.5 w-3.5" /> Lock the Doors
+              </button>
+            )}
+            {workshop.status === "SEEDING" && isHeadElf && (
+              <button
+                type="button"
+                onClick={runDealer}
+                disabled={busy}
+                className="wax-shadow flex items-center gap-2 rounded-full bg-crimson px-5 py-2.5 text-xs font-medium text-parchment disabled:opacity-40"
+              >
+                <Shuffle className="h-3.5 w-3.5" /> Run Dealer Shuffle
+              </button>
+            )}
+            {(workshop.status === "SEALED" ||
+              workshop.status === "CONFIRMING") && (
+              <>
+                {workshop.status === "SEALED" && isHeadElf && (
+                  <button
+                    type="button"
+                    onClick={triggerRevealDay}
+                    disabled={busy}
+                    className="flex items-center gap-2 rounded-full bg-pine px-5 py-2.5 text-xs font-semibold text-night disabled:opacity-40"
                   >
-                    <option value="">Select Elf A...</option>
-                    {activeElves.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.displayName}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="font-mono text-xs text-champagne">↔</span>
-                  <select
-                    aria-label="Second Elf in off-limits pair"
-                    value={excludeTo}
-                    onChange={(e) => setExcludeTo(e.target.value)}
-                    className="rounded-lg border border-champagne/30 bg-pine-deep px-3 py-1.5 text-xs text-cream"
-                  >
-                    <option value="">Select Elf B...</option>
-                    {activeElves.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.displayName}
-                      </option>
-                    ))}
-                  </select>
+                    <Sparkles className="h-3.5 w-3.5" /> Reveal Day
+                  </button>
+                )}
+                {identity && (
                   <button
                     type="button"
                     disabled={
@@ -1059,194 +1068,115 @@ export default function WorkshopLobbyPage() {
                 )}
               </div>
             )}
-
-            {/* Draw & Season Controls */}
-            <div className="mt-6 flex flex-wrap gap-3 border-t border-champagne/20 pt-5">
-              {workshop.status === "LOBBY" && (
-                <button
-                  type="button"
-                  onClick={lockDoors}
-                  disabled={busy || activeElves.length < 2}
-                  className="flex items-center gap-2 rounded-full bg-champagne px-5 py-2.5 text-xs font-semibold text-pine-deep transition hover:brightness-110 disabled:opacity-40"
-                >
-                  <Lock className="h-3.5 w-3.5" /> Lock the Doors
-                </button>
-              )}
-
-              {workshop.status === "SEEDING" && (
-                <button
-                  type="button"
-                  onClick={runDealer}
-                  disabled={busy}
-                  className="wax-shadow flex items-center gap-2 rounded-full bg-xmas-red px-5 py-2.5 text-xs font-semibold text-cream transition hover:bg-burgundy disabled:opacity-40"
-                >
-                  <Shuffle className="h-3.5 w-3.5" /> Run Dealer Shuffle
-                </button>
-              )}
-
-              {(workshop.status === "CONFIRMING" ||
-                workshop.status === "SEALED") && (
-                <>
-                  {workshop.status === "SEALED" && (
-                    <button
-                      type="button"
-                      onClick={triggerRevealDay}
-                      disabled={busy}
-                      className="flex items-center gap-2 rounded-full bg-forest px-5 py-2.5 text-xs font-semibold text-champagne border border-champagne/50 hover:bg-champagne hover:text-pine-deep disabled:opacity-40"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" /> Reveal Day
-                    </button>
-                  )}
-                  {identity && (
-                    <button
-                      type="button"
-                      onClick={triggerDropout}
-                      disabled={busy}
-                      className="flex items-center gap-2 rounded-full border border-xmas-red/60 bg-burgundy/40 px-5 py-2.5 text-xs font-semibold text-cream hover:bg-xmas-red disabled:opacity-40"
-                    >
-                      <Flame className="h-3.5 w-3.5 text-champagne" /> Chimney
-                      Collapse (Dropout)
-                    </button>
-                  )}
-                </>
-              )}
-
-              {workshop.status === "DROPOUT_PENDING" && (
-                <div className="w-full space-y-3">
-                  <p className="font-mono text-xs text-champagne">
-                    Cancel Window: {cancelSecsLeft}s remaining · Choose recovery
-                    mode:
-                  </p>
-                  <div className="flex flex-wrap gap-3">
+            {workshop.status === "DROPOUT_PENDING" && (
+              <div className="w-full space-y-3">
+                <p className="font-mono text-[11px] text-frost">
+                  Cancel window ends:{" "}
+                  {workshop.dropoutCancelUntil
+                    ? new Date(workshop.dropoutCancelUntil).toLocaleTimeString()
+                    : "now"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {isHeadElf && (
                     <button
                       type="button"
                       onClick={startFreshSeason}
                       disabled={busy}
-                      className="wax-shadow flex items-center gap-2 rounded-full bg-xmas-red px-5 py-2.5 text-xs font-semibold text-cream hover:bg-burgundy"
+                      className="wax-shadow flex items-center gap-2 rounded-full bg-crimson px-5 py-2.5 text-xs font-medium text-parchment"
                     >
-                      <Flame className="h-3.5 w-3.5" /> Start Fresh Season
-                      (Leak-Free)
+                      <Flame className="h-3.5 w-3.5" /> Fresh Season
                     </button>
-                    {identity && (
-                      <button
-                        type="button"
-                        onClick={() => void placeSealedBid({ preventDefault: () => {} } as React.FormEvent)}
-                        disabled={busy}
-                        className="flex items-center gap-2 rounded-full border border-champagne/60 bg-forest px-5 py-2.5 text-xs font-semibold text-champagne hover:bg-champagne hover:text-pine-deep"
-                      >
-                        <Gavel className="h-3.5 w-3.5" /> Open Rescue Auction
-                        (Quick Patch)
-                      </button>
-                    )}
+                  )}
+                  {identity && (
+                    <button
+                      type="button"
+                      onClick={placeSealedBid}
+                      disabled={busy}
+                      className="flex items-center gap-2 rounded-full border border-brass/50 bg-brass/10 px-4 py-2.5 text-xs text-brass hover:bg-brass/20"
+                    >
+                      <Gavel className="h-3.5 w-3.5" /> Open Rescue Auction
+                    </button>
+                  )}
+                  {identity && (
                     <button
                       type="button"
                       onClick={cancelDropout}
                       disabled={busy}
-                      className="rounded-full border border-cream/25 px-5 py-2.5 text-xs text-cream hover:border-champagne"
+                      className="rounded-full border border-parchment/20 px-4 py-2.5 text-xs text-parchment hover:border-brass"
                     >
                       Cancel Collapse
                     </button>
-                  </div>
-                </div>
-              )}
-
-              {workshop.status === "AUCTION_OPEN" && (
-                <div className="w-full space-y-3 rounded-2xl border border-champagne/40 bg-forest/55 p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="flex items-center gap-2 font-mono text-xs font-semibold text-champagne">
-                      <Gavel className="h-4 w-4" /> Rescue Auction Open
-                    </p>
-                    <span className="font-mono text-[11px] text-sage">
-                      {workshop.auction?.bidCount ?? 0} bid(s) committed
-                    </span>
-                  </div>
-                  <p className="text-xs text-sage">
-                    Trade-off: Faster and preserves existing assignments, but
-                    the freed Santa learns their old recipient left.
-                  </p>
-                  {identity && (
-                    <form
-                      onSubmit={placeSealedBid}
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <input
-                        type="number"
-                        min={0}
-                        max={meElf?.heroPoints ?? 100}
-                        value={bidAmount}
-                        onChange={(e) => setBidAmount(e.target.value)}
-                        className="w-28 rounded-lg border border-champagne/30 bg-pine-deep px-3 py-1.5 font-mono text-xs text-cream"
-                      />
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="rounded-full bg-champagne px-4 py-1.5 text-xs font-semibold text-pine-deep"
-                      >
-                        Commit Sealed Bid
-                      </button>
-                      {savedBid && (
-                        <button
-                          type="button"
-                          onClick={revealSealedBid}
-                          disabled={busy}
-                          className="rounded-full border border-champagne/60 px-4 py-1.5 text-xs font-semibold text-champagne"
-                        >
-                          Reveal Bid ({savedBid.amount} HP)
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={settleAuction}
-                        disabled={busy}
-                        className="rounded-full bg-xmas-red px-4 py-1.5 text-xs font-semibold text-cream"
-                      >
-                        Settle Gavel
-                      </button>
-                    </form>
                   )}
                 </div>
-              )}
-            </div>
-          </section>
+              </div>
+            )}
 
-          {/* Room Quest Log */}
-          <section className="rounded-3xl border border-champagne/25 bg-pine-deep/80 p-6">
-            <p className="font-mono text-xs uppercase tracking-[0.22em] text-champagne">
-              Workshop Quest Log
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {[
-                {
-                  label: "Gather the Table",
-                  done: activeElves.length >= 2,
-                  detail: `${activeElves.length}/2+ Elves joined`,
-                },
-                {
-                  label: "Seal the Deal",
-                  done: allConfirmed,
-                  detail: `${confirmedCount}/${activeElves.length || 0} confirmed`,
-                },
-              ].map((q) => (
-                <div
-                  key={q.label}
-                  className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs ${
-                    q.done
-                      ? "border-champagne/60 bg-forest/70 text-cream"
-                      : "border-champagne/20 bg-pine-deep/60 text-sage"
-                  }`}
-                >
-                  <div>
-                    <p className="font-semibold text-cream">{q.label}</p>
-                    <p className="mt-0.5 font-mono text-[11px]">{q.detail}</p>
-                  </div>
-                  {q.done && <Check className="h-4 w-4 text-champagne" />}
+            {workshop.status === "AUCTION_OPEN" && identity && (
+              <div className="w-full space-y-3">
+                <p className="font-mono text-xs text-brass">
+                  Rescue Auction Open · Quick Patch trade-off: faster, but
+                  freed Santa learns their old recipient left.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={bidAmount}
+                    onChange={(e) => setBidAmount(Number(e.target.value))}
+                    className="w-20 rounded border border-parchment/20 bg-night px-2.5 py-1.5 font-mono text-xs text-parchment"
+                  />
+                  <button
+                    type="button"
+                    onClick={placeSealedBid}
+                    disabled={busy}
+                    className="rounded-full border border-brass/50 bg-brass/10 px-4 py-2 text-xs text-brass"
+                  >
+                    Commit Bid
+                  </button>
+                  {bidNonce && (
+                    <button
+                      type="button"
+                      onClick={revealSealedBid}
+                      disabled={busy}
+                      className="rounded-full border border-pine/50 bg-pine/10 px-4 py-2 text-xs text-pine"
+                    >
+                      Reveal Bid
+                    </button>
+                  )}
+                  {isHeadElf && (
+                    <button
+                      type="button"
+                      onClick={closeRescueAuction}
+                      disabled={busy}
+                      className="wax-shadow rounded-full bg-crimson px-4 py-2 text-xs font-medium text-parchment"
+                    >
+                      Settle Auction
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          </section>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
 
-          <SleighRun />
-        </div>
+      <div className="mt-8 space-y-6">
+        {identity && (() => {
+          const me = workshop.elves.find((e) => e.id === identity.elfId);
+          if (!me) return null;
+          return (
+            <BadgeShowcase
+              xp={me.xp}
+              heroPoints={me.heroPoints}
+              entropyRevealed={me.entropyRevealed}
+              workshopStatus={workshop.status}
+              epoch={workshop.currentEpoch}
+              isAuctionWinner={workshop.auction?.winnerElfId === identity.elfId}
+            />
+          );
+        })()}
+        <SleighRun />
       </div>
     </main>
   );

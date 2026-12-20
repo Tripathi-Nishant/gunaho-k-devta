@@ -4,16 +4,30 @@ import {
   commitParticipants,
   transitionWorkshop,
 } from "@santa/core";
-import { getWorkshopByCode, recordEvent, toPublicWorkshop } from "@/lib/store";
+import { verifyElfAuth } from "@/lib/auth";
+import {
+  getWorkshopByCode,
+  recordEvent,
+  saveWorkshop,
+  toPublicWorkshop,
+} from "@/lib/store";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
+  }
+
+  const rawBody = await request.text();
+  const auth = verifyElfAuth(request, workshop, rawBody, {
+    requireHeadElf: true,
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const activeElves = workshop.elves.filter((e) => e.status === "ACTIVE");
@@ -37,6 +51,7 @@ export async function POST(
       participantsCommitment: workshop.participantsCommitment,
       constraintsCommitment: workshop.constraintsCommitment,
     });
+    await saveWorkshop(workshop);
 
     return NextResponse.json(toPublicWorkshop(workshop));
   } catch (err) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getWorkshopByCode, recordEvent } from "@/lib/store";
+import { verifyElfAuth } from "@/lib/auth";
+import { getWorkshopByCode, recordEvent, saveWorkshop } from "@/lib/store";
 
 const hotlinePostSchema = z.object({
   fromElfId: z.string().min(1),
@@ -15,20 +16,24 @@ export async function GET(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }
 
+  const auth = verifyElfAuth(request, workshop, "");
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   const url = new URL(request.url);
   const mailboxId = url.searchParams.get("mailboxId");
-  const toElfId = url.searchParams.get("toElfId");
+  const toElfId = url.searchParams.get("toElfId") ?? auth.elfId;
 
   const messages = workshop.hotlineMessages.filter((m) => {
     if (m.seasonNumber !== workshop.currentEpoch) return false;
     if (mailboxId && m.mailboxId === mailboxId) return true;
-    if (toElfId && m.toElfId === toElfId) return true;
-    return !mailboxId && !toElfId;
+    return m.toElfId === toElfId;
   });
 
   return NextResponse.json({ messages });
@@ -39,14 +44,15 @@ export async function POST(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }
 
+  const rawBody = await request.text();
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
@@ -57,6 +63,13 @@ export async function POST(
       { error: "VALIDATION_ERROR", details: parsed.error.flatten() },
       { status: 400 }
     );
+  }
+
+  const auth = verifyElfAuth(request, workshop, rawBody, {
+    allowElfIds: [parsed.data.fromElfId],
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const sender = workshop.elves.find((e) => e.id === parsed.data.fromElfId);
@@ -77,6 +90,7 @@ export async function POST(
     season: workshop.currentEpoch,
     mailboxId: msg.mailboxId,
   });
+  await saveWorkshop(workshop);
 
   return NextResponse.json({ ok: true, message: msg }, { status: 201 });
 }

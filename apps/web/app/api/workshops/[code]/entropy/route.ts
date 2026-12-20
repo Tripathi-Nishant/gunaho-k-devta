@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyEntropyCommit } from "@santa/core";
-import { getWorkshopByCode, recordEvent } from "@/lib/store";
+import { getWorkshopByCode, recordEvent, saveWorkshop } from "@/lib/store";
 import { entropyRevealSchema } from "@/lib/validation";
 
 export async function POST(
@@ -8,7 +8,7 @@ export async function POST(
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const workshop = getWorkshopByCode(code);
+  const workshop = await getWorkshopByCode(code);
   if (!workshop) {
     return NextResponse.json({ error: "WORKSHOP_NOT_FOUND" }, { status: 404 });
   }
@@ -45,6 +45,7 @@ export async function POST(
 
   elf.entropyReveal = parsed.data.entropyHex;
   recordEvent(workshop, "ENTROPY_REVEALED", { elfId: elf.id });
+  await saveWorkshop(workshop);
 
   return NextResponse.json({ ok: true, elfId: elf.id });
 }

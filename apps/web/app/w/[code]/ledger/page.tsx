@@ -46,6 +46,13 @@ interface RevealAuditResponse {
   recomputedCommit: string;
   attempts: number;
   pairings: Array<{ giver: string; receiver: string }>;
+  guessScores?: Array<{
+    elfName: string;
+    guessedSantaName: string;
+    actualSantaName: string;
+    correct: boolean;
+    points: number;
+  }>;
 }
 
 export default function WorkshopLedgerPage() {
@@ -236,6 +243,35 @@ export default function WorkshopLedgerPage() {
               </div>
             ))}
           </div>
+
+          {revealAudit.guessScores && revealAudit.guessScores.length > 0 && (
+            <div className="mt-6 border-t border-parchment/10 pt-5">
+              <p className="font-mono text-xs uppercase tracking-widest text-brass">
+                Guess Your Santa Scoreboard
+              </p>
+              <div className="mt-3 space-y-2 font-mono text-xs">
+                {revealAudit.guessScores.map((g) => (
+                  <div
+                    key={g.elfName}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-parchment/10 bg-night/70 px-4 py-2.5"
+                  >
+                    <span>
+                      <strong className="text-parchment">{g.elfName}</strong>{" "}
+                      guessed{" "}
+                      <span className="text-frost">{g.guessedSantaName}</span>{" "}
+                      (actual:{" "}
+                      <span className="text-brass">{g.actualSantaName}</span>)
+                    </span>
+                    <span
+                      className={g.correct ? "text-pine" : "text-frost/60"}
+                    >
+                      {g.correct ? `+${g.points} XP ✓` : "0 XP"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 

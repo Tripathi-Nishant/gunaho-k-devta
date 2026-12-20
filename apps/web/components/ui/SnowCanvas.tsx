@@ -10,6 +10,7 @@ interface Flake {
   driftX: number;
   alpha: number;
   layer: 0 | 1 | 2;
+  gold: boolean;
 }
 
 export function SnowCanvas() {
@@ -48,11 +49,12 @@ export function SnowCanvas() {
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: layer === 0 ? 1.1 : layer === 1 ? 1.8 : 2.6,
-        speedY: (layer + 1) * 0.45 + Math.random() * 0.4,
-        driftX: (Math.random() - 0.5) * 0.4,
-        alpha: layer === 0 ? 0.28 : layer === 1 ? 0.48 : 0.72,
+        r: layer === 0 ? 0.9 : layer === 1 ? 1.4 : 2.1,
+        speedY: (layer + 1) * 0.35 + Math.random() * 0.3,
+        driftX: (Math.random() - 0.5) * 0.3,
+        alpha: layer === 0 ? 0.16 : layer === 1 ? 0.28 : 0.45,
         layer,
+        gold: false,
       };
     });
 
@@ -94,7 +96,9 @@ export function SnowCanvas() {
 
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(243, 233, 210, ${f.alpha})`;
+        ctx.fillStyle = f.gold
+          ? `rgba(245, 196, 81, ${f.alpha})`
+          : `rgba(250, 243, 224, ${f.alpha})`;
         ctx.fill();
       }
 
